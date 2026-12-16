@@ -476,12 +476,15 @@ private fun WeatherPage(
 
     suspend fun follow() {
         locating = true
+        // Kept first: leaving the page ends the search here, and the home screen takes it up.
+        val next = prefs.copy(weatherOn = true, autoLocation = true)
+        onSet(next)
         val place = Locator.find(context.applicationContext)
         locating = false
         note = if (place == null) "Position introuvable. Vérifie que la localisation du téléphone est activée." else null
-        val next = prefs.copy(weatherOn = true, autoLocation = true)
-        onSet(if (place == null) next else next.at(place))
-        if (place != null) WeatherRepository.refresh(context.applicationContext, next.at(place), force = true)
+        if (place == null) return
+        onSet(next.at(place))
+        WeatherRepository.refresh(context.applicationContext, next.at(place), force = true)
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         asked = true

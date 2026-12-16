@@ -28,14 +28,8 @@ adb shell input keyevent KEYCODE_HOME
 shot 01-accueil 12
 X=960;  T=1006; B=2200          # the strip: 43 % to 94 % of 2340
 lp() { swipe $1 $2 $1 $2 900; sleep 2; }
-lp 850 1300; shot 03-volet 1
-swipe 500 1900 500 700 250; sleep 2; shot 04-volet-plein 1
-Y() { adb exec-out uiautomator dump /dev/tty | grep -o "text=\"$1\"[^>]*bounds=\"[^\"]*\"" | head -1 | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/'; }
-go() { set -- $(Y "$1"); [ -n "$4" ] && adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 2; }
-go Couleurs; shot 05-couleurs 1
-adb shell input tap 348 227; sleep 1; go Sombre; shot 06-orange-sombre 2
-adb shell input keyevent KEYCODE_BACK; sleep 1; go "Météo"; shot 08-meteo 1
-go "Position automatique"; sleep 6; shot 09-meteo-auto 1
+lp 850 1300; swipe 500 1900 500 700 250; sleep 2; go "Météo"; shot 08-meteo 1
+go "Position automatique"; sleep 3; adb shell dumpsys location | grep -iE "last location|enabled" | head -12; sleep 17; shot 09-meteo-auto 1
 adb shell input keyevent KEYCODE_BACK; sleep 1
 adb shell input keyevent KEYCODE_HOME; shot 11-accueil 2
 adb shell input keyevent KEYCODE_HOME; sleep 2

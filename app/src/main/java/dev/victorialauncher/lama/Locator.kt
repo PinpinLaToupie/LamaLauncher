@@ -24,7 +24,7 @@ import kotlin.math.roundToInt
 /** Finds the town the phone is in, to within a kilometer or so, which is all weather needs. */
 object Locator {
     private const val FRESH_MS = 60 * 60_000L
-    private const val WAIT_MS = 12_000L
+    private const val WAIT_MS = 6_000L
 
     fun allowed(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
@@ -60,17 +60,21 @@ object Locator {
             .mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
             .maxByOrNull { it.time }
         if (last != null && System.currentTimeMillis() - last.time < FRESH_MS) return last
-        val provider = providers.firstOrNull() ?: return last
-        return withTimeoutOrNull(WAIT_MS) {
-            suspendCancellableCoroutine<Location?> { waiting ->
-                val cancel = CancellationSignal()
-                waiting.invokeOnCancellation { cancel.cancel() }
-                runCatching {
-                    LocationManagerCompat.getCurrentLocation(manager, provider, cancel, { it.run() }) {
-                        if (waiting.isActive) waiting.resume(it)
-                    }
-                }.onFailure { if (waiting.isActive) waiting.resume(null) }
-            }
-        } ?: last
+        // One can be switched on and still have nothing to say, so each gets its turn.
+        for (provider in providers) ask(manager, provider)?.let { return it }
+        return last
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun ask(manager: LocationManager, provider: String): Location? = withTimeoutOrNull(WAIT_MS) {
+        suspendCancellableCoroutine<Location?> { waiting ->
+            val cancel = CancellationSignal()
+            waiting.invokeOnCancellation { cancel.cancel() }
+            runCatching {
+                LocationManagerCompat.getCurrentLocation(manager, provider, cancel, { it.run() }) {
+                    if (waiting.isActive) waiting.resume(it)
+                }
+            }.onFailure { if (waiting.isActive) waiting.resume(null) }
+        }
     }
 }
