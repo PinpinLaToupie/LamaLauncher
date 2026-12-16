@@ -33,9 +33,10 @@ go() { set -- $(Y "$1"); [ -n "$4" ] && adb shell input tap $((($1 + $3) / 2)) $
 backup() { lp 850 1300; swipe 500 1900 500 700 250; sleep 1; for k in 1 2 3; do swipe 500 1900 500 700 200; sleep 1; done; go Sauvegarde; }
 backup; shot 02-sauvegarde 1
 go "Exporter les paramètres"; shot 03-export 3
+adb exec-out uiautomator dump /dev/tty | grep -o 'text="[^"]\+"' | sort -u | tr '\n' ' '; echo
 go "Enregistrer"; go "Save"; shot 04-enregistre 2
-adb shell 'ls -l /sdcard/Download /sdcard/Documents /sdcard' | grep -i json
-F=$(adb shell 'find /sdcard -name "LamaLauncher-sauvegarde*.json" | head -1' | tr -d '\r'); adb shell cat "$F" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("SAUVEGARDE VALIDE", d["app"], len(d["values"]))'
+F=$(adb shell 'find /sdcard/ -name "LamaLauncher-sauvegarde*" 2>/dev/null' < /dev/null | head -1 | tr -d '\r'); echo "FICHIER [$F]"
+[ -n "$F" ] && { adb exec-out cat "$F" < /dev/null > /tmp/s.json; python3 -c 'import json; d=json.load(open("/tmp/s.json")); print("SAUVEGARDE VALIDE", d["app"], len(d["values"]))'; }
 adb shell pm clear $P; adb shell input keyevent KEYCODE_HOME; sleep 6; shot 05-remise-a-zero 1
 adb shell input keyevent KEYCODE_BACK; sleep 2; go Rechercher; shot 06-recherche-sans-reglage 3
 echo "--- crash"; adb logcat -d -b crash | tail -60
