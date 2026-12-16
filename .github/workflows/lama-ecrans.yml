@@ -19,7 +19,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew assembleLegerRelease
+      - run: for n in 1 2 3; do ./gradlew assembleLegerRelease && exit 0; sleep 30; done; exit 1
       - run: sudo apt-get install -y -qq imagemagick
       - name: Let the emulator use hardware acceleration
         run: |
