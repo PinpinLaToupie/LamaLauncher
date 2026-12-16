@@ -759,7 +759,7 @@ class Prefs(private val context: Context) {
 
     /** Opening the app list by swiping up from the home screen. */
     val swipeUpOpensList: Flow<Boolean> =
-        data.map { it[Keys.SWIPE_UP_OPENS_LIST] ?: false }.distinctUntilChanged()
+        data.map { it[Keys.SWIPE_UP_OPENS_LIST] ?: true }.distinctUntilChanged()
 
     val appListSearchEnabled: Flow<Boolean> =
         data.map { it[Keys.APPLIST_SEARCH_ENABLED] ?: false }.distinctUntilChanged()
