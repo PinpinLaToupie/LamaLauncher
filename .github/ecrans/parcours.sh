@@ -21,13 +21,14 @@ me DOWN $X 1020; me MOVE $X 1030; me MOVE $X 1060; shot 02-dossiers-doigt 2; me 
 adb shell input keyevent KEYCODE_HOME; sleep 2
 adb shell input swipe 600 1900 600 1300 600; shot 03-defile-un-peu 2
 adb shell input swipe 600 2000 600 500 120; shot 04-fin-sans-recherche 3
+for k in 1 2 3 4; do adb shell input swipe 600 2000 600 500 400; sleep 2; done; shot 04b-vraie-fin 1
 adb shell input swipe 600 1900 600 1800 150; shot 05-petit-coup 2
 me DOWN 600 1900; me MOVE 600 1850; me MOVE 600 1750; shot 06-tire .5
 me MOVE 600 1600; me MOVE 600 1500; me MOVE 600 1450; shot 07-pret .5
 me MOVE 600 1700; me MOVE 600 1880; shot 08-annule .5
 me UP 600 1880; shot 09-annule-relache 2
 adb shell dumpsys gfxinfo $P reset > /dev/null
-for k in 1 2 3; do adb shell input swipe 600 600 600 2000 150; sleep 1; adb shell input swipe 600 2000 600 600 150; sleep 1; done
+for k in 1 2; do adb shell input swipe 600 600 600 2000 150; sleep 1; done; for k in 1 2 3 4; do adb shell input swipe 600 2000 600 600 400; sleep 2; done
 adb shell dumpsys gfxinfo $P | grep -E "Total frames|Janky|percentile"
 me DOWN 600 1900; me MOVE 600 1800; me MOVE 600 1600; me MOVE 600 1450; me MOVE 600 1440; me UP 600 1440; shot 10-recherche-ouverte 2
 adb shell input keyevent KEYCODE_HOME; shot 11-accueil-en-haut 2

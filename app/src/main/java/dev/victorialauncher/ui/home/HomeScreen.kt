@@ -5,7 +5,6 @@ import dev.victorialauncher.ui.common.topBarInsets
 import android.os.SystemClock
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import android.widget.Toast
-import androidx.compose.animation.core.AnimationEndReason
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.runtime.mutableLongStateOf
@@ -15,9 +14,9 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import dev.victorialauncher.lama.Glide
 import dev.victorialauncher.lama.SearchPull
 import dev.victorialauncher.lama.SearchPullHint
-import kotlinx.coroutines.CoroutineStart
 import kotlin.math.exp
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -474,7 +473,7 @@ fun HomeScreen(
     // The same tops with the scroll taken back out. What is worked out from where the rows sit
     // must not change as they scroll by: it did, and the whole screen recomposed every frame.
     val itemRestTops = remember { HashMap<String, Float>() }
-    val offsetY = remember { Animatable(0f) }
+    val offsetY = remember { Glide() }
 
     val homeItems = remember(favorites, layout, showWidgetSlot, showNowPlaying, loneIds) {
         buildHomeItems(favorites, layout, showWidgetSlot, showNowPlaying, loneIds)
@@ -592,7 +591,7 @@ fun HomeScreen(
     val quickLaunchPx = with(density) { 80.dp.toPx() }
     var rawPullDown by remember { mutableFloatStateOf(0f) }
     /** How far the finger has pulled past the end. Read while drawing only. */
-    val endPull = remember { Animatable(0f) }
+    val endPull = remember { Glide() }
     var endPullReady by remember { mutableStateOf(false) }
     // Whether the drag in hand began with the stack already at rest at its end. One that only
     // arrives there is scrolling, and stops there; going on takes a gesture of its own.
@@ -666,9 +665,9 @@ fun HomeScreen(
     // you get back is the one you arranged, not the one you last dragged out of the way.
     LaunchedEffect(homeIntentTick) {
         if (homeIntentTick > 0 && offsetY.value != 0f) {
-            offsetY.animateTo(
-                targetValue = 0f,
-                animationSpec = spring(
+            offsetY.glideTo(
+                target = 0f,
+                spec = spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,
                     stiffness = Spring.StiffnessMedium,
                 ),
@@ -703,14 +702,14 @@ fun HomeScreen(
             if (overflow > 0f) {
                 val floor = minOf(0f, (viewportHeight - contentHeight).toFloat())
                 val target = (offsetY.value - minOf(overflow, top)).coerceIn(floor, 0f)
-                if (target != offsetY.value) offsetY.snapTo(target)
+                if (target != offsetY.value) offsetY.set(target)
             }
         }
     }
 
     LaunchedEffect(minOffset) {
         val settled = offsetY.value.coerceIn(minOffset, 0f)
-        if (settled != offsetY.value) offsetY.snapTo(settled)
+        if (settled != offsetY.value) offsetY.set(settled)
     }
     val editScrollState = rememberScrollState()
 
@@ -746,8 +745,13 @@ fun HomeScreen(
             .draggable(
                 orientation = Orientation.Vertical,
                 enabled = !editMode && liveSlot == null,
+                // A finger put down on a moving home screen stops it, rather than opening
+                // whatever happened to be going past.
+                startDragImmediately = offsetY.gliding,
                 onDragStarted = {
                     rawPullDown = 0f
+                    val wasGliding = offsetY.gliding
+                    offsetY.set(offsetY.value)
                     pullActionFired = false
                     peekFired = false
                     // A home screen that fits has no end to scroll to, so any push up is one.
@@ -755,7 +759,7 @@ fun HomeScreen(
                     endPullAllowed = searchPull != SearchPull.OFF &&
                         (swipeUpOpensAppList || onSwipeUpAction != null) &&
                         offsetY.value <= minOffset + 2f &&
-                        (minOffset == 0f || (rested && !offsetY.isRunning))
+                        (minOffset == 0f || (rested && !wasGliding))
                     endPullReady = false
                 },
                 state = rememberDraggableState { delta ->
@@ -780,14 +784,14 @@ fun HomeScreen(
                         }
                         // The rows give a little, which is what says the end has been reached.
                         val give = searchPullPx * 0.45f * (1f - exp(-pulled / searchPullPx))
-                        scope.launch(start = CoroutineStart.UNDISPATCHED) { endPull.snapTo(pulled) }
-                        scope.launch(start = CoroutineStart.UNDISPATCHED) { offsetY.snapTo(minOffset - give) }
+                        endPull.set(pulled)
+                        offsetY.set(minOffset - give)
                     } else {
                         val next = offsetY.value + delta
                         val over = if (next > 0f) next else if (next < minOffset) minOffset - next else 0f
                         // Harder to pull the further out it is, like the list's own ends.
                         val share = if (over == 0f) 1f else 0.45f / (1f + over / deepPullPx)
-                        scope.launch(start = CoroutineStart.UNDISPATCHED) { offsetY.snapTo(offsetY.value + delta * share) }
+                        offsetY.set(offsetY.value + delta * share)
                     }
                 },
                 onDragStopped = { velocity ->
@@ -805,23 +809,18 @@ fun HomeScreen(
                             if (swipeUpOpensAppList) onPullSearch() else onSwipeUpAction?.invoke()
                         }
                         endPullReady = false
-                        scope.launch { endPull.animateTo(0f, spring(stiffness = Spring.StiffnessMedium)) }
+                        scope.launch { endPull.glideTo(0f, spring(stiffness = Spring.StiffnessMedium)) }
                     }
                     val bounce = spring<Float>(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)
                     val inside = offsetY.value in minOffset..0f
                     if (wasPulling || !inside) {
-                        offsetY.animateTo(offsetY.value.coerceIn(minOffset, 0f), bounce, if (wasPulling) 0f else velocity)
+                        offsetY.glideTo(offsetY.value.coerceIn(minOffset, 0f), bounce, if (wasPulling) 0f else velocity)
                     } else {
                         // The platform's own fling, so the home screen glides like every other
                         // list on the phone, with what speed is left spent on a soft stop.
-                        val end = try {
-                            offsetY.updateBounds(minOffset, 0f)
-                            offsetY.animateDecay(velocity, homeFling)
-                        } finally {
-                            offsetY.updateBounds(null, null)
-                        }
-                        if (end.endReason == AnimationEndReason.BoundReached) {
-                            offsetY.animateTo(offsetY.value.coerceIn(minOffset, 0f), bounce, end.endState.velocity * 0.3f)
+                        val left = offsetY.fling(velocity, homeFling, minOffset, 0f)
+                        if (left != 0f) {
+                            offsetY.glideTo(offsetY.value.coerceIn(minOffset, 0f), bounce, left * 0.3f)
                         }
                     }
                     settledAt = SystemClock.uptimeMillis()
