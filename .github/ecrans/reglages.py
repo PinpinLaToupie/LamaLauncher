@@ -1,0 +1,48 @@
+"""Writes a settings store for the emulator: folders, favorites and the options under test."""
+import json, struct, subprocess, sys
+
+def varint(n):
+    out = b""
+    while True:
+        b, n = n & 127, n >> 7
+        out += bytes([b | 128 if n else b])
+        if not n:
+            return out
+
+def field(num, payload):
+    return varint(num << 3 | 2) + varint(len(payload)) + payload
+
+def value(v):
+    if isinstance(v, bool):
+        return b"\x08" + bytes([v])
+    if isinstance(v, float):
+        return b"\x15" + struct.pack("<f", v)
+    if isinstance(v, int):
+        return b"\x18" + varint(v)
+    return field(5, v.encode())
+
+def key(line):
+    pkg, cls = line.strip().split("/")
+    return f"{pkg}/{pkg + cls if cls.startswith('.') else cls}"
+
+out = subprocess.run(
+    ["adb", "shell", "cmd", "package", "query-activities", "--brief",
+     "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER"],
+    capture_output=True, text=True).stdout
+apps = sorted({key(l) for l in out.splitlines() if "/" in l and "lamadigital" not in l})
+print(len(apps), "apps", file=sys.stderr)
+names = ("Banque Bouffe Code Crypto Film Google IA Jeux Maison Microsoft Musique Outils Photo Pokémon Pro Radio "
+         "Réseaux Samsung Santé Shopping Sport Transport Vidéo Voyage").split()
+folders = [{"id": f"t{i}", "name": n, "apps": [apps[(i + k) % len(apps)] for k in range(3 + i % 7)]}
+           for i, n in enumerate(names)]
+prefs = {
+    "folders": json.dumps(folders), "favorites": "\n".join(apps[:9]), "favorites_ever_set": True,
+    "welcome_seen": True, "layout_defaults_version": 1, "icon_size_dp": 48, "label_size_sp": 18,
+    "edge_side": "RIGHT", "az_strip_visibility": "ALWAYS", "always_show_az": True,
+    "az_band_top_fraction": 0.43, "az_band_height_fraction": 0.51, "scrub_style": "RIPPLE",
+    "scrub_bubble_shape": "CIRCLE", "scrub_reach_percent": 90, "section_top_percent": 40,
+    "folders_in_app_list": True, "folders_at_top": True, "swipe_up_opens_search": True,
+    "applist_search_enabled": True, "dim_home_alpha": 0.25, "dim_wallpaper_alpha": 0.45,
+    "lama_weather_city": "Paris", "lama_weather_latitude": 48.85, "lama_weather_longitude": 2.35,
+}
+open(sys.argv[1], "wb").write(b"".join(field(1, field(1, k.encode()) + field(2, value(v))) for k, v in prefs.items()))
