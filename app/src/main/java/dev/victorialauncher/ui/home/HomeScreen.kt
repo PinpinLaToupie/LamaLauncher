@@ -333,6 +333,10 @@ fun HomeScreen(
     onAppInfo: (AppInfo) -> Unit,
     onUnpinShortcut: (AppInfo) -> Unit,
     onOpenSettings: () -> Unit,
+    /** The settings sheet a long press on the wallpaper brings up. */
+    onOpenSheet: () -> Unit,
+    /** The clock and the weather, above everything that can be reordered. */
+    header: @Composable () -> Unit,
     /** The app a button in the bottom corner opens, or null when there is no button. */
     cornerButtonApp: AppInfo?,
     onOpenCornerApp: (AppInfo) -> Unit,
@@ -371,8 +375,6 @@ fun HomeScreen(
     // A stepped value shows immediately and is written at the same time; holding it locally
     // as well means repeated taps compound instead of each one reading back the stale stored
     // value while DataStore catches up.
-    var backgroundMenu by remember { mutableStateOf(false) }
-    var backgroundMenuOffset by remember { mutableStateOf(DpOffset.Zero) }
 
     var liveSlot by remember { mutableStateOf<PaddingSlot?>(null) }
     var liveValue by remember { mutableIntStateOf(0) }
@@ -822,9 +824,9 @@ fun HomeScreen(
             .pointerInput(editMode) {
                 if (editMode) return@pointerInput
                 detectTapGestures(
-                    onLongPress = { offset ->
-                        backgroundMenuOffset = with(density) { DpOffset(offset.x.toDp(), offset.y.toDp()) }
-                        backgroundMenu = true
+                    onLongPress = {
+                        HapticUtil.tick(view, hapticsEnabled)
+                        onOpenSheet()
                     },
                 )
             },
@@ -942,6 +944,8 @@ fun HomeScreen(
                 }
                 Spacer(Modifier.height(6.dp))
             }
+
+            if (!editMode) header()
 
             if (displayItems.isEmpty() && showEmptyHint) {
                 Column(
@@ -1406,34 +1410,6 @@ fun HomeScreen(
                     cornerButtonApp?.let { AppIcon(app = it, sizeDp = iconSizeDp) }
                 }
             }
-        }
-
-        TouchAnchoredMenu(
-            expanded = backgroundMenu,
-            offset = backgroundMenuOffset,
-            onDismissRequest = { backgroundMenu = false },
-        ) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.action_edit_layout)) },
-                leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
-                onClick = { backgroundMenu = false; onEditModeChange(true) },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.widget_add)) },
-                leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                onClick = { backgroundMenu = false; widgetActions.onAddWidget() },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.home_choose_favorites)) },
-                leadingIcon = { Icon(Icons.Filled.Checklist, contentDescription = null) },
-                onClick = { backgroundMenu = false; onManageFavorites() },
-            )
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.action_open_settings)) },
-                leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                onClick = { backgroundMenu = false; onOpenSettings() },
-            )
         }
     }
 

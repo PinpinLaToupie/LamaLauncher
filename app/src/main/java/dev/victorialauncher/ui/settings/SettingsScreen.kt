@@ -118,9 +118,13 @@ import dev.victorialauncher.data.TextColorMode
 import dev.victorialauncher.ui.common.AppIcon
 import dev.victorialauncher.ui.theme.toFontFamily
 import dev.victorialauncher.R
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.victorialauncher.ui.theme.SHADOW_STRENGTH_RANGE
+
+/** The section the settings were opened straight at, or null for the whole menu. */
+val LocalSettingsSection = staticCompositionLocalOf<String?> { null }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -383,11 +387,14 @@ fun SettingsScreen(
     // Saveable, not merely remembered. Settings that change the window — the rotation lock is
     // the plain one — rebuild the Activity, and a plain remember goes with it, dropping whoever
     // was three rows into a section back at the top menu.
-    var openSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
+    val startSection = SettingsSection.entries.firstOrNull { it.name == LocalSettingsSection.current }
+    var openSection by rememberSaveable { mutableStateOf(startSection) }
+    // Opened at one section from the sheet, back leaves the way it came in.
+    val sectionIsRoot = startSection != null && openSection == startSection
     // Typed across every section at once, since the whole trouble with a settings screen is
     // knowing which section the thing you want was filed under.
     var query by rememberSaveable { mutableStateOf("") }
-    BackHandler(enabled = openSection != null || query.isNotBlank()) {
+    BackHandler(enabled = (openSection != null && !sectionIsRoot) || query.isNotBlank()) {
         if (query.isNotBlank()) query = "" else openSection = null
     }
 
@@ -1173,7 +1180,7 @@ fun SettingsScreen(
                     Text(stringResource(openSection?.labelRes ?: R.string.settings_title))
                 },
                 navigationIcon = {
-                    IconButton(onClick = { if (openSection != null) openSection = null else onBack() }) {
+                    IconButton(onClick = { if (openSection != null && !sectionIsRoot) openSection = null else onBack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },

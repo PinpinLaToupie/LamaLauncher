@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
@@ -251,6 +252,8 @@ fun EdgeTouchZone(
                         if (onApps) {
                             armedToClose = false
                             state.appsFingerY = y
+                            state.appsFingerX = zoneCoordinates[0]?.takeIf { it.isAttached }
+                                ?.localToRoot(Offset(x, 0f))?.x ?: 0f
                             // Against the state's own key, not a copy: the list's auto-scroll
                             // moves rows under a still finger and updates it too.
                             val hit = state.hoverAt(y)
@@ -406,8 +409,10 @@ fun EdgeTouchZone(
                         val app = state.appAt?.invoke(fingerY)
                         val launch = state.launchApp
                         val settings = state.openSettings
+                        val folder = state.folderAt?.invoke(state.appsFingerX, fingerY)
                         when {
                             app != null && launch != null -> launch(app)
+                            folder != null -> state.openFolder?.invoke(folder)
                             settings != null && state.settingsAt?.invoke(fingerY) == true -> settings()
                             else -> currentDismiss()
                         }

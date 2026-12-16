@@ -17,6 +17,9 @@ import kotlinx.coroutines.launch
 /** [ScrubState.hoverKey] while the finger is over the settings row rather than an app. */
 internal const val SETTINGS_HOVER_KEY = "settings:row"
 
+/** What [ScrubState.hoverKey] starts with while the finger is over a folder of the grid. */
+internal const val FOLDER_HOVER_PREFIX = "foldertile:"
+
 /**
  * Everything that changes while a finger is on the A-Z strip, in one stable holder.
  *
@@ -94,6 +97,13 @@ class ScrubState {
      */
     var appsFingerY = 0f
 
+    /** The same finger across the screen, which only a line of folders side by side asks about. */
+    var appsFingerX = 0f
+
+    /** Registered by the list: the folder of the grid under a point, so it opens on release too. */
+    var folderAt: ((Float, Float) -> String?)? = null
+    var openFolder: ((String) -> Unit)? = null
+
     /** Registered by the list: launches [AppInfo] exactly as tapping its row would. */
     var launchApp: ((AppInfo) -> Unit)? = null
 
@@ -103,7 +113,9 @@ class ScrubState {
 
     /** What is under the finger while [onApps]: an app's key, the settings row's, or null. */
     fun hoverAt(y: Float): String? =
-        appAt?.invoke(y)?.key ?: SETTINGS_HOVER_KEY.takeIf { settingsAt?.invoke(y) == true }
+        appAt?.invoke(y)?.key
+            ?: folderAt?.invoke(appsFingerX, y)?.let { FOLDER_HOVER_PREFIX + it }
+            ?: SETTINGS_HOVER_KEY.takeIf { settingsAt?.invoke(y) == true }
 
     fun updateOnApps(value: Boolean) {
         if (onApps != value) onApps = value

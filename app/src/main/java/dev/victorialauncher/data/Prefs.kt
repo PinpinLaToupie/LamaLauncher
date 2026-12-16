@@ -14,6 +14,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
+import dev.victorialauncher.lama.LamaPrefs
 import dev.victorialauncher.ui.home.HomeLayout
 import dev.victorialauncher.ui.theme.DEFAULT_SHADOW_STRENGTH
 import dev.victorialauncher.ui.theme.SHADOW_STRENGTH_RANGE
@@ -877,6 +878,12 @@ class Prefs(private val context: Context) {
         data.map { it[Keys.NOTIFICATION_BADGE_COLOR] }.distinctUntilChanged()
 
     /** How far down the screen a scrubbed letter is parked, as a percentage of the viewport. */
+    val lama: Flow<LamaPrefs> = data.map { LamaPrefs.read(it) }.distinctUntilChanged()
+
+    suspend fun setLama(value: LamaPrefs) {
+        context.dataStore.edit { value.write(it) }
+    }
+
     val sectionTopPercent: Flow<Int> =
         data.map { (it[Keys.SECTION_TOP_PERCENT] ?: 26).coerceIn(SECTION_TOP_RANGE) }
             .distinctUntilChanged()

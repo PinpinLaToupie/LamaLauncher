@@ -3,6 +3,9 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- The weather on the home screen, and nothing else: the coordinates of the city that was
+         picked go to Open-Meteo, and its forecast comes back. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Tapping the clock widget opens the alarm app. Some OEM clocks gate their own
          SHOW_ALARMS activity behind this, and it is granted at install with no prompt. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
@@ -19,8 +22,7 @@
     <uses-permission android:name="android.permission.ACCESS_HIDDEN_PROFILES" />
 
     <!-- Asked for at the moment the clock widget is set to show what is coming up, never at
-         install. Read only, and nothing read here leaves the phone: there is no internet
-         permission to send it with. -->
+         install. Read only, and nothing read here leaves the phone. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
 
     <!-- Favorites that show only in some places (#233). Seeing whether a VPN is up is granted

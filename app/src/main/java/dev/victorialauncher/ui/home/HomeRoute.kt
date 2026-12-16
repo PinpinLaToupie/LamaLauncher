@@ -109,6 +109,15 @@ import androidx.compose.runtime.Immutable
 import android.content.res.Configuration
 import android.net.Uri
 import dev.victorialauncher.R
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.windowInsetsPadding
+import dev.victorialauncher.lama.FOLDER_COLUMNS
+import dev.victorialauncher.lama.HomeHeader
+import dev.victorialauncher.lama.LamaPrefs
+import dev.victorialauncher.lama.LamaSheet
+import dev.victorialauncher.lama.LookValues
+import dev.victorialauncher.lama.SheetPage
 
 /** Width of the invisible strip at each screen edge that opens the app list. */
 /** Android only honors this much gesture exclusion per side, so spend it on the strip. */
@@ -137,6 +146,7 @@ private val SWIPE_OPEN_DISTANCE = 150.dp
  * The overlay is kept composed and measured even while hidden — just never placed — because
  * building the whole list from scratch on every open is what made it take a beat to appear.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeRoute(
     app: VictoriaApp,
@@ -204,6 +214,7 @@ fun HomeRoute(
     }
     val view = LocalView.current
     val scope = rememberCoroutineScope()
+    val lama by app.prefs.lama.collectAsState(initial = LamaPrefs())
 
     // Hidden apps are left out of the model the list draws from, so reaching them by name
     // needs a model of its own. Only built when the setting asks for it, and it falls back to
@@ -238,6 +249,7 @@ fun HomeRoute(
         foldersSection,
         hideFolderApps,
         settings.iconColors,
+        lama.folderGrid,
     ) {
         val apps = appsByKey.values.toList()
         val counts = if (settings.sortByUsage) launchCounts else emptyMap()
@@ -258,6 +270,7 @@ fun HomeRoute(
                 foldersSection = foldersSection,
                 hideFolderApps = hideFolderApps,
                 iconColors = settings.iconColors,
+                folderColumns = if (lama.folderGrid) FOLDER_COLUMNS else 0,
             )
         }
     }
@@ -339,6 +352,8 @@ fun HomeRoute(
         (listModel.letters.size * (if (settings.iconColors != null) MIN_COLOR_STEP_HEIGHT else MIN_LETTER_HEIGHT).toPx())
     }
     var homeEditMode by remember { mutableStateOf(false) }
+    /** The page of the settings sheet that is up, or null while it is down. */
+    var sheet by remember { mutableStateOf<SheetPage?>(null) }
     var folderPickerFor by remember { mutableStateOf<AppInfo?>(null) }
     // The folder an app is being moved out of, when it is in one (#218).
     var folderPickerFrom by remember { mutableStateOf<String?>(null) }
@@ -592,7 +607,10 @@ fun HomeRoute(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(homeIntentTick) {
-        if (homeIntentTick > 0) closeAppList(snap = true)
+        if (homeIntentTick > 0) {
+            sheet = null
+            closeAppList(snap = true)
+        }
     }
 
     // The gap left for the back gesture, per side. Followed from the system when automatic,
@@ -995,6 +1013,18 @@ fun HomeRoute(
                 onAppInfo = { app.appRepository.openAppInfo(it) },
                 onUnpinShortcut = { app.appRepository.unpin(it) },
                 onOpenSettings = { onNavigate("settings") },
+                onOpenSheet = { sheet = SheetPage.ROOT },
+                header = {
+                    HomeHeader(
+                        prefs = lama,
+                        apps = appsByKey,
+                        contentColor = settings.contentColor,
+                        alignment = settings.alignment,
+                        onLaunch = { launchEntry(it) },
+                        onOpenSheet = { sheet = it },
+                        modifier = Modifier.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility),
+                    )
+                },
             )
         }
 
@@ -1127,6 +1157,7 @@ fun HomeRoute(
                 searchEnabled = settings.appListSearch,
                 searchAtBottom = settings.appListSearchBottom,
                 sectionTopPercent = settings.sectionTopPercent,
+                fillScreen = lama.fullScreenList,
                 listState = appListState,
                 // Distance still to travel, which is exactly what the collapse transform
                 // takes: the list arrives scaled down and faded, and grows into place.
@@ -1163,6 +1194,36 @@ fun HomeRoute(
                 modifier = Modifier.align(
                     if (scrub.side == EdgeSide.LEFT) Alignment.CenterStart else Alignment.CenterEnd
                 ),
+            )
+        }
+
+        sheet?.let { page ->
+            LamaSheet(
+                start = page,
+                prefs = lama,
+                onSetPrefs = { scope.launch { app.prefs.setLama(it) } },
+                look = LookValues(
+                    iconSizeDp = settings.iconSizeDp,
+                    labelSizeSp = settings.labelSizeSp,
+                    spacingDp = settings.itemSpacingDp,
+                    dimHome = settings.dimHomeAlpha,
+                    dimList = settings.dimWallpaperAlpha,
+                ),
+                onSetIconSize = { scope.launch { app.prefs.setIconSizeDp(it) } },
+                onSetLabelSize = { scope.launch { app.prefs.setLabelSizeSp(it) } },
+                onSetSpacing = { scope.launch { app.prefs.setItemSpacingDp(it) } },
+                onSetDimHome = { scope.launch { app.prefs.setDimHomeAlpha(it) } },
+                onSetDimList = { scope.launch { app.prefs.setDimWallpaperAlpha(it) } },
+                apps = appsByKey,
+                displayName = { nameOverrides[it.key] ?: it.label },
+                favoriteCount = favorites.size,
+                folderCount = folders.size,
+                hiddenCount = hiddenApps.count { it in appsByKey },
+                onAddWidget = { widgetActions.onAddWidget() },
+                onEditLayout = { homeEditMode = true },
+                onEditAlphabet = { liveBand = band; bandEditMode = true },
+                onNavigate = onNavigate,
+                onDismiss = { sheet = null },
             )
         }
 

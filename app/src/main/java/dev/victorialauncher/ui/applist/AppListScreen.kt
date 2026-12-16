@@ -133,6 +133,9 @@ import dev.victorialauncher.data.ScrubBubbleShape
 import dev.victorialauncher.data.EntryKind
 import dev.victorialauncher.data.Folder
 import dev.victorialauncher.data.folderToken
+import dev.victorialauncher.lama.FOLDER_COLUMNS
+import dev.victorialauncher.lama.FolderGridRow
+import dev.victorialauncher.lama.FolderPanel
 import dev.victorialauncher.ui.home.FolderIcon
 import androidx.compose.material.icons.filled.Delete
 import dev.victorialauncher.data.PRIVATE_SPACE_UNLOCKED_CLASS
@@ -307,6 +310,8 @@ fun AppListScreen(
     searchEnabled: Boolean,
     searchAtBottom: Boolean,
     sectionTopPercent: Int,
+    /** Whether a letter takes as much of the screen as its apps need instead of one fixed line. */
+    fillScreen: Boolean,
     query: String,
     onQueryChange: (String) -> Unit,
     alignment: HomeAlignment,
@@ -412,7 +417,7 @@ fun AppListScreen(
     )
     // Where a scrubbed letter is parked. A setting because how far up the screen you can
     // still reach is a fact about the hand and the phone, not something to pick for anyone.
-    val sectionTopPx = (viewportHeightPx * sectionTopPercent / 100f).roundToInt()
+    val sectionLinePx = (viewportHeightPx * sectionTopPercent / 100f).roundToInt()
 
     // The LazyColumn always holds the full list — while scrubbing it's just hidden and
     // pre-scrolled, with the letter's apps drawn over the top. Filtering the rows themselves
@@ -471,6 +476,10 @@ fun AppListScreen(
         if (searchEnabled && searchAtBottom) SEARCH_EDGE_PADDING else IDLE_BOTTOM_PADDING
     val idleTopPaddingPx = with(density) { restingTopPadding.roundToPx() }
     val idleBottomPaddingPx = with(density) { restingBottomPadding.roundToPx() }
+    // Filling the screen, a letter is placed from the top of the list and then let down by as
+    // much as its own apps leave free, so the room above the first row is the idle gap and
+    // nothing more. Otherwise every letter is held to the same line, as Victoria has it.
+    val sectionTopPx = if (fillScreen) idleTopPaddingPx else sectionLinePx
 
     /** Signed: positive pulled down off the top of the list, negative up off the bottom. */
     var overPull by remember { mutableFloatStateOf(0f) }
@@ -505,6 +514,10 @@ fun AppListScreen(
     val currentOnLaunch by rememberUpdatedState(onLaunch)
     var listTopPx by remember { mutableFloatStateOf(0f) }
     val currentOnOpenSettings by rememberUpdatedState(onOpenSettings)
+    /** The folder of the grid whose apps are up in a panel over the list. */
+    var openFolderId by remember { mutableStateOf<String?>(null) }
+    // Left edge and width of the folder lines. Only the gesture reads it, so not state.
+    val folderLineBounds = remember { arrayOfNulls<Pair<Float, Float>>(1) }
     DisposableEffect(scrub, listState) {
         fun itemAt(screenY: Float): LazyListItemInfo? {
             // Item offsets are measured from where the content starts, below the top content
@@ -519,11 +532,21 @@ fun AppListScreen(
             (currentModel.rows.getOrNull(item.index) as? AppListRow.Entry)?.app
         }
         scrub.settingsAt = { screenY -> itemAt(screenY)?.key == "settings" }
+        scrub.folderAt = folderAt@{ x, screenY ->
+            val item = itemAt(screenY) ?: return@folderAt null
+            val line = currentModel.rows.getOrNull(item.index) as? AppListRow.FolderLine ?: return@folderAt null
+            val bounds = folderLineBounds[0] ?: return@folderAt null
+            val column = ((x - bounds.first) / (bounds.second / FOLDER_COLUMNS)).toInt()
+            if (x < bounds.first) null else line.folders.getOrNull(column)?.folder?.id
+        }
+        scrub.openFolder = { openFolderId = it }
         scrub.launchApp = { app -> currentOnLaunch(app) }
         scrub.openSettings = { currentOnOpenSettings() }
         onDispose {
             scrub.appAt = null
             scrub.settingsAt = null
+            scrub.folderAt = null
+            scrub.openFolder = null
             scrub.launchApp = null
             scrub.openSettings = null
         }
@@ -547,6 +570,7 @@ fun AppListScreen(
     LaunchedEffect(visible) {
         if (!visible) {
             focusManager.clearFocus()
+            openFolderId = null
             highlightRange = IntRange.EMPTY
             overPull = 0f
             stretchPx = 0f
@@ -751,6 +775,21 @@ fun AppListScreen(
         }
 
         listState.scrollToItem(scrubRowIndex)
+        if (fillScreen) {
+            // The scroll above has already laid the list out again, so this reads where the
+            // letter really is. A letter longer than the screen keeps the top; a short one comes
+            // down toward the thumb, never past the line the setting draws.
+            val info = listState.layoutInfo
+            val first = info.visibleItemsInfo.firstOrNull { it.index == scrubRowIndex }
+            val last = info.visibleItemsInfo.firstOrNull { it.index == end - 1 }
+            if (first != null && last != null) {
+                val height = last.offset + last.size - first.offset
+                val line = sectionLinePx - listTopPx - idleTopPaddingPx
+                val free = info.viewportSize.height - idleTopPaddingPx - idleBottomPaddingPx - height
+                val down = minOf(line, free.toFloat())
+                if (down > 0f) listState.dispatchRawDelta(-down)
+            }
+        }
         highlightRange = scrubRowIndex until end
         // A fresh placement opens the room again; from here the ratchet only closes it.
         gapCeilingPx = Float.MAX_VALUE
@@ -1359,6 +1398,7 @@ fun AppListScreen(
                         is AppListRow.Header -> 0
                         is AppListRow.Entry -> 1
                         is AppListRow.FolderRow -> 2
+                        is AppListRow.FolderLine -> 3
                     }
                 },
             ) { index, row ->
@@ -1371,6 +1411,21 @@ fun AppListScreen(
                 ) {
                 when (row) {
                     is AppListRow.Header -> SectionHeader(row.text, labelSizeSp, contentColor, alignment)
+                    is AppListRow.FolderLine -> Box(
+                        Modifier.onGloballyPositioned {
+                            folderLineBounds[0] = it.positionInRoot().x to it.size.width.toFloat()
+                        },
+                    ) {
+                        FolderGridRow(
+                            folders = row.folders.map { it.folder to it.members },
+                            contentColor = contentColor,
+                            iconSizeDp = iconSizeDp,
+                            hoveredId = { scrub.hoverKey?.substringAfter(FOLDER_HOVER_PREFIX, "") },
+                            onOpen = { openFolderId = it.id },
+                            onEdit = onEditFolder,
+                            onManage = onManageFolder,
+                        )
+                    }
                     is AppListRow.FolderRow -> FolderListRow(
                         row = row,
                         contentColor = contentColor,
@@ -1519,6 +1574,29 @@ fun AppListScreen(
                     )
                     .graphicsLayer { alpha = lettersAlpha.value },
             )
+        }
+
+        openFolderId?.let { id ->
+            val row = remember(displayModel, id) {
+                displayModel.rows.filterIsInstance<AppListRow.FolderLine>()
+                    .firstNotNullOfOrNull { line -> line.folders.firstOrNull { it.folder.id == id } }
+            }
+            if (row == null) {
+                // Emptied or deleted while it was open.
+                LaunchedEffect(id) { openFolderId = null }
+            } else {
+                FolderPanel(
+                    folder = row.folder,
+                    members = row.members,
+                    displayName = ::displayName,
+                    iconSizeDp = iconSizeDp,
+                    onLaunch = { openFolderId = null; onLaunch(it) },
+                    onManage = { openFolderId = null; onManageFolder(row.folder) },
+                    onAppInfo = onAppInfo,
+                    onRemove = { onRemoveFromFolder(row.folder, it) },
+                    onDismiss = { openFolderId = null },
+                )
+            }
         }
 
         editDialogFor?.let { target ->
@@ -1839,6 +1917,7 @@ private fun AppRow(
 private fun rowKey(row: AppListRow): String = when (row) {
     is AppListRow.Header -> "header:${row.text}"
     is AppListRow.FolderRow -> "folderrow:${row.folder.id}"
+    is AppListRow.FolderLine -> "folderline:${row.folders.first().folder.id}"
     is AppListRow.Entry -> row.section?.let { "$it:${row.app.key}" } ?: row.app.key
 }
 

@@ -93,7 +93,7 @@ Two deliberate choices keep scrubbing off the main thread's back:
 
 ## Permissions
 
-The app requests **no `INTERNET` permission**. It cannot phone home.
+LamaLauncher requests `INTERNET` for the weather alone (`lama/Weather.kt`): the coordinates of the chosen city go to Open-Meteo.
 
 | Permission | Why | Optional? |
 |---|---|---|

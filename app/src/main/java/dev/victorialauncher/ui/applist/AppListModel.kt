@@ -44,6 +44,9 @@ sealed interface AppListRow {
 
     /** A folder filed under its name, its apps listed right below it while [expanded]. */
     data class FolderRow(val folder: Folder, val members: List<AppInfo>, val expanded: Boolean) : AppListRow
+
+    /** Several folders side by side, one line of the grid at the top of the list. */
+    data class FolderLine(val folders: List<FolderRow>) : AppListRow
 }
 
 /**
@@ -293,6 +296,8 @@ fun buildAppListModel(
      * have no one color, go after them unless [foldersSection] puts them above.
      */
     iconColors: Map<String, Int>? = null,
+    /** How many folders stand side by side in [foldersSection], or 0 for a row each. */
+    folderColumns: Int = 0,
 ): AppListModel {
     val byColor = iconColors != null
     fun colorOf(app: AppInfo) = iconColors?.get(app.key) ?: UNKNOWN_ICON_COLOR
@@ -335,7 +340,12 @@ fun buildAppListModel(
         // Not on a color strip: it has no color, and every place on the strip is one.
         if (!byColor) letterIndex += FOLDERS_LETTER to rows.size
         if (showHeaders) rows += AppListRow.Header(foldersSection)
-        addFolders(folderRows)
+        if (folderColumns > 0) {
+            folderRows.sortedBy { it.folder.name.lowercase() }.chunked(folderColumns)
+                .forEach { rows += AppListRow.FolderLine(it) }
+        } else {
+            addFolders(folderRows)
+        }
     }
     // Otherwise filed by the name they were given, the way a renamed app is.
     val foldersByLetter = if (foldersSection != null || byColor) {
@@ -426,7 +436,7 @@ fun AppListModel.filtered(match: (AppInfo) -> Boolean): AppListModel {
             is AppListRow.Header -> pendingHeader = row
             // A search finds apps, and each once: a folder's apps are already under their
             // own letters.
-            is AppListRow.FolderRow -> Unit
+            is AppListRow.FolderRow, is AppListRow.FolderLine -> Unit
             is AppListRow.Entry -> if (!row.inFolder && match(row.app)) {
                 // Recorded before the heading is added, so the letter points at the heading
                 // where there is one and at its first app where there is not.

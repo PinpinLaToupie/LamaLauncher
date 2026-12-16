@@ -8,7 +8,9 @@ import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
+import android.graphics.Matrix
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import dev.victorialauncher.data.IconShape
@@ -47,7 +49,16 @@ fun renderIcon(
         null
     }
 
-    if (adaptive == null) return drawable.toSquareBitmap(px)
+    if (adaptive == null) {
+        val flat = drawable.toSquareBitmap(px)
+        // A flat icon painted to its corners is a square among rounded ones, so it is cut to
+        // the same outline. One that already has a shape of its own is left alone.
+        return if (shape != IconShape.SQUARE && flat.fillsItsCorners()) {
+            flat.maskedTo(if (shape == IconShape.SYSTEM) systemMask(px) else shapePath(shape, px))
+        } else {
+            flat
+        }
+    }
 
     val layers = if (mono != null) {
         // The monochrome layer is a silhouette meant to be tinted and set on a filled shape,
@@ -85,6 +96,23 @@ private fun Drawable.toSquareBitmap(px: Int): Bitmap {
     setBounds(0, 0, px, px)
     draw(Canvas(bitmap))
     return bitmap
+}
+
+private fun Bitmap.fillsItsCorners(): Boolean {
+    val near = (width * 0.03f).toInt()
+    val far = width - 1 - near
+    return listOf(near to near, far to near, near to far, far to far)
+        .all { (x, y) -> (getPixel(x, y) ushr 24) > 200 }
+}
+
+/** The outline this phone gives its own icons, stretched to [px] whatever size it is stated in. */
+private fun systemMask(px: Int): Path {
+    val mask = Path(AdaptiveIconDrawable(ColorDrawable(0), ColorDrawable(0)).iconMask)
+    val stated = RectF().also { mask.computeBounds(it, true) }
+    if (stated.isEmpty) return shapePath(IconShape.ROUNDED, px)
+    val wanted = RectF(0f, 0f, px.toFloat(), px.toFloat())
+    mask.transform(Matrix().apply { setRectToRect(stated, wanted, Matrix.ScaleToFit.FILL) })
+    return mask
 }
 
 private fun shapePath(shape: IconShape, px: Int): Path {

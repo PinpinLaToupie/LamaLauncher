@@ -72,6 +72,9 @@ import dev.victorialauncher.data.QuickLaunchSlot
 import dev.victorialauncher.data.TextColorMode
 import androidx.compose.ui.res.stringResource
 import dev.victorialauncher.R
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.navigation.navArgument
+import dev.victorialauncher.ui.settings.LocalSettingsSection
 import dev.victorialauncher.data.folderIdFromToken
 import dev.victorialauncher.data.stripsOtherProfiles
 import dev.victorialauncher.media.isListenerEnabled
@@ -821,7 +824,11 @@ fun VictoriaNavHost(
             )
         }
 
-        composable("settings") {
+        composable(
+            "settings?section={section}",
+            arguments = listOf(navArgument("section") { nullable = true; defaultValue = null }),
+        ) { entry ->
+            CompositionLocalProvider(LocalSettingsSection provides entry.arguments?.getString("section")) {
             val iconPacks = remember { app.iconPackRepository.getInstalledIconPacks() }
             val listenerEnabled = remember(homeIntentTick) { isListenerEnabled(context) }
             SettingsScreen(
@@ -1112,6 +1119,7 @@ fun VictoriaNavHost(
                 },
                 onBack = { navController.popBackStack() },
             )
+        }
         }
 
         composable("favorites") {
