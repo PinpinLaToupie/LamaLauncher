@@ -29,7 +29,10 @@ shot 01-accueil 12
 X=960;  T=1006; B=2200          # the strip: 43 % to 94 % of 2340
 lp() { swipe $1 $2 $1 $2 900; sleep 2; }
 adb shell pm grant $P android.permission.READ_CALENDAR; adb shell pm grant $P android.permission.READ_CONTACTS
-lp() { swipe $1 $2 $1 $2 900; sleep 2; }
+A='caller_is_syncadapter=true&account_name=t&account_type=LOCAL'
+adb shell "content insert --uri 'content://com.android.calendar/calendars?$A' --bind account_name:s:t --bind account_type:s:LOCAL --bind name:s:t --bind calendar_displayName:s:t --bind calendar_color:i:255 --bind calendar_access_level:i:700 --bind ownerAccount:s:t --bind visible:i:1 --bind sync_events:i:1"
+N=$(adb shell date +%s | tr -d '\r'); C=$(adb shell content query --uri content://com.android.calendar/calendars --projection _id:name | grep "name=t" | sed -E 's/.*_id=([0-9]+).*/\1/' | head -1)
+adb shell "content insert --uri content://com.android.calendar/events --bind calendar_id:i:$C --bind title:s:Dentiste --bind dtstart:l:$((N + 2700))000 --bind dtend:l:$((N + 6300))000 --bind eventTimezone:s:UTC"
 Y() { adb exec-out uiautomator dump /dev/tty < /dev/null | grep -oi "text=\"$1\"[^>]*bounds=\"[^\"]*\"" | head -1 | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/'; }
 go() { set -- $(Y "$1"); [ -n "$4" ] && adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 3; }
 adb shell content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:
@@ -47,8 +50,9 @@ lp 850 1500; shot 09-volet 1; swipe 500 1900 500 700 250; sleep 2; shot 10-volet
 go Thèmes; shot 11-themes 1; go Crépuscule; shot 12-crepuscule 2
 adb shell input keyevent KEYCODE_BACK; sleep 1
 for k in 1 2 3 4; do swipe 500 1900 500 700 200; sleep 1; done; shot 13-volet-bas 1
+go "Dernières applis"; shot 13b-recentes 1; adb shell input keyevent KEYCODE_BACK; sleep 1; for k in 1 2 3 4; do swipe 500 1900 500 700 200; sleep 1; done
 go "Mises à jour"; go "Vérifier maintenant"; shot 14-mises-a-jour 3
 adb shell input keyevent KEYCODE_BACK; sleep 1; for k in 1 2 3 4; do swipe 500 1900 500 700 200; sleep 1; done; go Sauvegarde; shot 15-sauvegarde 1
 adb shell input keyevent KEYCODE_HOME; shot 16-accueil 2
-adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$P; shot 17-logo 3
+adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$P; shot 17-logo 12
 echo "--- crash"; adb logcat -d -b crash | tail -60

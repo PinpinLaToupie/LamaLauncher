@@ -60,6 +60,12 @@ data class LamaPrefs(
     val searchButton: Boolean = true,
     /** Whether the last apps opened stand under that button. */
     val recentOn: Boolean = true,
+    /** How many logos, five to a line. */
+    val recentCount: Int = 10,
+    val recentSizePercent: Int = 100,
+    /** Apps always among them, in this order, and apps never shown there; one key to a line. */
+    val recentPinned: String = "",
+    val recentBarred: String = "",
     val phantomClockGone: Boolean = false,
 ) {
     val hasCity: Boolean get() = city.isNotBlank()
@@ -98,6 +104,10 @@ data class LamaPrefs(
         to[SECOND_ZONE] = secondZone
         to[SEARCH_BUTTON] = searchButton
         to[RECENT_ON] = recentOn
+        to[RECENT_COUNT] = recentCount
+        to[RECENT_SIZE] = recentSizePercent
+        to[RECENT_PINNED] = recentPinned
+        to[RECENT_BARRED] = recentBarred
         to[PHANTOM_CLOCK_GONE] = phantomClockGone
     }
 
@@ -115,6 +125,10 @@ data class LamaPrefs(
         private val LONGITUDE = floatPreferencesKey("lama_weather_longitude")
         private val FAHRENHEIT = booleanPreferencesKey("lama_weather_fahrenheit")
         private val WEATHER_APP = stringPreferencesKey("lama_weather_app")
+        private val RECENT_COUNT = intPreferencesKey("lama_recent_count")
+        private val RECENT_SIZE = intPreferencesKey("lama_recent_size")
+        private val RECENT_PINNED = stringPreferencesKey("lama_recent_pinned")
+        private val RECENT_BARRED = stringPreferencesKey("lama_recent_barred")
         private val FOLDER_GRID = booleanPreferencesKey("lama_folder_grid")
         private val FULL_SCREEN_LIST = booleanPreferencesKey("lama_full_screen_list")
         private val SEARCH_PULL = stringPreferencesKey("lama_search_pull")
@@ -171,6 +185,10 @@ data class LamaPrefs(
                 secondLongitude = from[SECOND_LONGITUDE] ?: base.secondLongitude,
                 secondZone = from[SECOND_ZONE] ?: base.secondZone,
                 recentOn = from[RECENT_ON] ?: base.recentOn,
+                recentCount = (from[RECENT_COUNT] ?: base.recentCount).coerceIn(5, 15),
+                recentSizePercent = (from[RECENT_SIZE] ?: base.recentSizePercent).coerceIn(70, 130),
+                recentPinned = from[RECENT_PINNED] ?: base.recentPinned,
+                recentBarred = from[RECENT_BARRED] ?: base.recentBarred,
                 searchButton = from[SEARCH_BUTTON] ?: base.searchButton,
                 phantomClockGone = from[PHANTOM_CLOCK_GONE] ?: base.phantomClockGone,
                 searchPull = SearchPull.entries.firstOrNull { it.name == from[SEARCH_PULL] } ?: base.searchPull,

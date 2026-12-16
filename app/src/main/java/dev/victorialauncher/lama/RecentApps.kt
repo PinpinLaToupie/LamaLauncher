@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.lama
 
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -40,22 +45,31 @@ fun withRecent(opened: List<String>, key: String): List<String> =
 
 /**
  * What to show: the last apps opened, and while there are not enough of those yet, the ones
- * opened most, so the rows are full from the first day.
+ * opened most, so the rows are full from the first day. [pinned] come before all of them.
  */
 fun recentApps(
     opened: List<String>,
     counts: Map<String, Int>,
     hidden: Set<String>,
     apps: Map<String, AppInfo>,
+    pinned: List<String> = emptyList(),
+    count: Int = RECENT_APPS,
 ): List<AppInfo> =
-    (opened + counts.entries.sortedByDescending { it.value }.map { it.key })
+    (pinned + opened + counts.entries.sortedByDescending { it.value }.map { it.key })
         .distinct()
         .filter { it !in hidden }
         .mapNotNull { apps[it] }
         .filter { !it.privateProfile }
-        .take(RECENT_APPS)
+        .take(count)
 
-/** The last apps opened, logos alone, in two rows of five. */
+/** The keys stored one to a line. */
+fun keysOf(stored: String): List<String> = stored.split('\n').filter { it.isNotEmpty() }
+
+/** [stored] with [key] put last, or taken out. */
+fun withKey(stored: String, key: String, on: Boolean): String =
+    (keysOf(stored) - key + listOfNotNull(key.takeIf { on })).joinToString("\n")
+
+/** The last apps opened, logos alone, in centered rows of five. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RecentAppsGrid(
@@ -64,20 +78,27 @@ fun RecentAppsGrid(
     iconSizeDp: Int,
     onLaunch: (AppInfo) -> Unit,
     onAppInfo: (AppInfo) -> Unit,
-    onTurnOff: () -> Unit,
+    pinned: List<String>,
+    onPin: (AppInfo, Boolean) -> Unit,
+    onBar: (AppInfo) -> Unit,
+    onEdit: () -> Unit,
+    /** Room left on both sides, so the rows stay centered under the search button. */
+    sideDp: Int,
     modifier: Modifier = Modifier,
 ) {
     if (apps.isEmpty()) return
-    Column(modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 18.dp)) {
+    BoxWithConstraints(modifier.fillMaxWidth().padding(start = sideDp.dp, end = sideDp.dp, top = 22.dp)) {
+        val cell = maxWidth / COLUMNS
+        Column {
         apps.chunked(COLUMNS).forEach { line ->
-            Row(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 line.forEach { app ->
                     var menu by remember(app.key) { mutableStateOf(false) }
                     val interaction = remember { MutableInteractionSource() }
                     val pressed by interaction.collectIsPressedAsState()
                     Box(
                         Modifier
-                            .weight(1f)
+                            .width(cell)
                             .combinedClickable(
                                 interactionSource = interaction,
                                 indication = null,
@@ -85,7 +106,7 @@ fun RecentAppsGrid(
                                 onLongClick = { menu = true },
                                 onClick = { onLaunch(app) },
                             )
-                            .padding(vertical = 9.dp)
+                            .padding(vertical = 11.dp)
                             .graphicsLayer {
                                 val scale = if (pressed) 0.88f else 1f
                                 scaleX = scale
@@ -99,20 +120,32 @@ fun RecentAppsGrid(
                         title = displayName(app),
                         icon = { AppIcon(app, 44) },
                     ) {
+                        val fixed = app.key in pinned
+                        MenuRow(
+                            text = { Text(if (fixed) "Ne plus l'épingler" else "Toujours l'afficher ici") },
+                            leadingIcon = { Icon(Icons.Filled.PushPin, contentDescription = null) },
+                            onClick = { menu = false; onPin(app, !fixed) },
+                        )
                         MenuRow(
                             text = { Text("Infos sur l'appli") },
                             leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) },
                             onClick = { menu = false; onAppInfo(app) },
                         )
                         MenuRow(
-                            text = { Text("Ne plus afficher les dernières applis") },
+                            text = { Text("Ne plus l'afficher ici") },
                             leadingIcon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null) },
-                            onClick = { menu = false; onTurnOff() },
+                            onClick = { menu = false; onBar(app) },
+                        )
+                        MenuGap()
+                        MenuRow(
+                            text = { Text("Modifier les dernières applis") },
+                            leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
+                            onClick = { menu = false; onEdit() },
                         )
                     }
                 }
-                repeat(COLUMNS - line.size) { Spacer(Modifier.weight(1f)) }
             }
+        }
         }
     }
 }

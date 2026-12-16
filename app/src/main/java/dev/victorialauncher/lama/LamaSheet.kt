@@ -123,6 +123,9 @@ enum class SheetPage(val title: String, val parent: SheetPage?) {
     CLOCK("Horloge", ROOT),
     WEATHER("Météo", ROOT),
     WEATHER_APP("Appli météo", WEATHER),
+    RECENT("Dernières applis", ROOT),
+    RECENT_PIN("Toujours afficher", RECENT),
+    RECENT_BAR("Ne jamais afficher", RECENT),
 }
 
 /** The sliders the sheet offers itself, for what is best judged with the home screen in view. */
@@ -277,7 +280,7 @@ fun LamaSheet(
                                 ) { set(prefs.copy(contactsOn = it)) }
                             },
                             { SwitchRow(Icons.Filled.Search, "Bouton Rechercher", "Sous le dernier favori", prefs.searchButton) { set(prefs.copy(searchButton = it)) } },
-                            { SwitchRow(Icons.Filled.History, "Dernières applis ouvertes", "Deux lignes de cinq logos", prefs.recentOn) { set(prefs.copy(recentOn = it)) } },
+                            { LinkRow(Icons.Filled.History, "Dernières applis", if (prefs.recentOn) "${prefs.recentCount} logos sous la recherche" else "Masquées") { page = SheetPage.RECENT } },
                             { LinkRow(Icons.Filled.SwipeUp, "Gestes") { leave { onNavigate("settings?section=GESTURES") } } },
                             { PreviewsRow(previews, onSetPreviews) },
                             { LinkRow(Icons.Filled.Notifications, "Notifications et musique") { leave { onNavigate("settings?section=NOTIFICATIONS") } } },
@@ -317,6 +320,25 @@ fun LamaSheet(
                     SheetPage.WIDGETS -> WidgetsPage(widgetIds, onRemoveWidget) { leave(onAddWidget) }
                     SheetPage.CLOCK -> ClockPage(prefs, set)
                     SheetPage.WEATHER -> WeatherPage(prefs, set, apps, displayName) { page = SheetPage.WEATHER_APP }
+                    SheetPage.RECENT -> RecentPage(prefs, set, apps, displayName) { page = it }
+                    SheetPage.RECENT_PIN -> AppPage(apps, displayName, null) {
+                        set(
+                            prefs.copy(
+                                recentPinned = withKey(prefs.recentPinned, it.key, true),
+                                recentBarred = withKey(prefs.recentBarred, it.key, false),
+                            ),
+                        )
+                        page = SheetPage.RECENT
+                    }
+                    SheetPage.RECENT_BAR -> AppPage(apps, displayName, null) {
+                        set(
+                            prefs.copy(
+                                recentBarred = withKey(prefs.recentBarred, it.key, true),
+                                recentPinned = withKey(prefs.recentPinned, it.key, false),
+                            ),
+                        )
+                        page = SheetPage.RECENT
+                    }
                     SheetPage.WEATHER_APP -> AppPage(apps, displayName, weatherAppOf(prefs, apps)?.key) {
                         set(prefs.copy(weatherApp = it.key))
                         page = SheetPage.WEATHER

@@ -1492,7 +1492,7 @@ fun HomeScreen(
             // The last favorite comes to rest clear of the gesture bar, under the thumb.
             if (!editMode) {
                 if (searchButton && swipeUpOpensAppList) SearchButton(contentColor, onPullSearch)
-                Box(stripInset) { recents() }
+                recents()
                 Spacer(Modifier.navigationBarsPadding().height(20.dp))
             }
         }

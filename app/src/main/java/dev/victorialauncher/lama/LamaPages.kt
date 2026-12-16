@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.lama
 
+import dev.victorialauncher.ui.common.AppIcon
+import dev.victorialauncher.data.AppInfo
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Close
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -306,4 +310,63 @@ internal fun BackupPage(onBackupNow: suspend () -> Boolean, onManual: () -> Unit
         { LinkRow(Icons.Filled.ImportExport, "Exporter ou importer à la main", onClick = onManual) },
     )
     message?.let { Text(it, color = quietColor(), modifier = Modifier.padding(start = 8.dp)) }
+}
+
+/** How many logos under the search button, how big, and which apps are always or never among them. */
+@Composable
+internal fun RecentPage(
+    prefs: LamaPrefs,
+    onSet: (LamaPrefs) -> Unit,
+    apps: Map<String, AppInfo>,
+    displayName: (AppInfo) -> String,
+    onOpen: (SheetPage) -> Unit,
+) = Page {
+    Group(
+        {
+            SwitchRow(Icons.Filled.History, "Afficher les dernières applis", "Sous le bouton Rechercher", prefs.recentOn) {
+                onSet(prefs.copy(recentOn = it))
+            }
+        },
+        { Chips("Nombre", listOf(5, 10, 15), { "$it applis" }, prefs.recentCount) { onSet(prefs.copy(recentCount = it)) } },
+        {
+            Chips(
+                "Taille des logos", listOf(85, 100, 115),
+                { if (it < 100) "Petits" else if (it > 100) "Grands" else "Comme les favoris" }, prefs.recentSizePercent,
+            ) { onSet(prefs.copy(recentSizePercent = it)) }
+        },
+    )
+    SectionTitle("Toujours affichées")
+    KeyList(keysOf(prefs.recentPinned), apps, displayName, "Les autres places suivent ce que tu ouvres", { onOpen(SheetPage.RECENT_PIN) }) {
+        onSet(prefs.copy(recentPinned = withKey(prefs.recentPinned, it, false)))
+    }
+    SectionTitle("Jamais affichées")
+    KeyList(keysOf(prefs.recentBarred), apps, displayName, "Par exemple ta banque", { onOpen(SheetPage.RECENT_BAR) }) {
+        onSet(prefs.copy(recentBarred = withKey(prefs.recentBarred, it, false)))
+    }
+}
+
+@Composable
+private fun KeyList(
+    keys: List<String>,
+    apps: Map<String, AppInfo>,
+    displayName: (AppInfo) -> String,
+    hint: String,
+    onAdd: () -> Unit,
+    onRemove: (String) -> Unit,
+) {
+    val rows = keys.mapNotNull { apps[it] }.map<AppInfo, @Composable () -> Unit> { app ->
+        {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AppIcon(app, 36)
+                Text(displayName(app), fontSize = 17.sp, modifier = Modifier.weight(1f).padding(start = 16.dp))
+                IconButton(onClick = { onRemove(app.key) }) {
+                    Icon(Icons.Filled.Close, contentDescription = "Retirer ${displayName(app)}", tint = quietColor())
+                }
+            }
+        }
+    }
+    Group(*(rows + listOf<@Composable () -> Unit>({ LinkRow(Icons.Filled.Add, "Ajouter une appli", hint, onAdd) })).toTypedArray())
 }

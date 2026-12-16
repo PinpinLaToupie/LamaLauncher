@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.ui.home
 
+import dev.victorialauncher.lama.withKey
+import dev.victorialauncher.lama.keysOf
 import dev.victorialauncher.lama.keepOwn
 import dev.victorialauncher.lama.swipesToJson
 import dev.victorialauncher.lama.swipesFromJson
@@ -970,18 +972,35 @@ fun HomeRoute(
                 recents = {
                     if (lama.recentOn) {
                         val opened by app.prefs.recentApps.collectAsState(initial = emptyList())
-                        val shown = remember(opened, launchCounts, hiddenApps, appsByKey) {
-                            recentApps(opened, launchCounts, hiddenApps, appsByKey)
+                        val shown = remember(opened, launchCounts, hiddenApps, appsByKey, lama) {
+                            recentApps(
+                                opened, launchCounts, hiddenApps + keysOf(lama.recentBarred), appsByKey,
+                                keysOf(lama.recentPinned), lama.recentCount,
+                            )
                         }
                         RecentAppsGrid(
                             apps = shown,
                             displayName = { nameOverrides[it.key] ?: it.label },
-                            iconSizeDp = settings.iconSizeDp,
+                            iconSizeDp = settings.iconSizeDp * lama.recentSizePercent / 100,
                             onLaunch = { launchEntry(it) },
                             onAppInfo = { app.appRepository.openAppInfo(it) },
-                            onTurnOff = { scope.launch { app.prefs.updateLama { it.copy(recentOn = false) } } },
-                            // The letters run down this side of the screen.
-                            modifier = Modifier.padding(end = if (stripAlwaysVisible && settings.edgeSide != EdgeSide.LEFT) 44.dp else 0.dp),
+                            pinned = keysOf(lama.recentPinned),
+                            onPin = { row, on ->
+                                scope.launch { app.prefs.updateLama { it.copy(recentPinned = withKey(it.recentPinned, row.key, on)) } }
+                            },
+                            onBar = { row ->
+                                scope.launch {
+                                    app.prefs.updateLama {
+                                        it.copy(
+                                            recentBarred = withKey(it.recentBarred, row.key, true),
+                                            recentPinned = withKey(it.recentPinned, row.key, false),
+                                        )
+                                    }
+                                }
+                            },
+                            onEdit = { sheet = SheetPage.RECENT },
+                            // The letters run down one side; the other gives up as much.
+                            sideDp = if (stripAlwaysVisible) 52 else 28,
                         )
                     }
                 },

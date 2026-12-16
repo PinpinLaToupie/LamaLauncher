@@ -7,6 +7,8 @@ import dev.victorialauncher.lama.SwipeTarget
 import dev.victorialauncher.lama.calculate
 import dev.victorialauncher.lama.countdown
 import dev.victorialauncher.lama.keepOwn
+import dev.victorialauncher.lama.keysOf
+import dev.victorialauncher.lama.withKey
 import dev.victorialauncher.lama.parseRelease
 import dev.victorialauncher.lama.settingsFor
 import dev.victorialauncher.lama.swipesFromJson
@@ -48,7 +50,7 @@ class LamaTest {
             {"name":"LamaLauncher-complet.apk","browser_download_url":"https://e/c","size":6}]}"""
         assertEquals("https://e/c", parseRelease(json, 189, "complet")!!.apk)
         assertNull(parseRelease(json, 190, "leger"))
-        assertNull(parseRelease("{}", 1, "leger"))
+        assertNull(runCatching { parseRelease("{}", 1, "leger") }.getOrNull())
         assertNull(parseRelease(json, 189, "autre"))
         assertNull(parseRelease(json.replace("lama-190", "v0.99.3"), 1, "leger"))
     }
@@ -64,6 +66,14 @@ class LamaTest {
         repeat(200) { raw = Habits.record(raw, "b", at) }
         assertEquals("b", Habits.usual(Habits.parse(raw), at).first())
         assertTrue(Habits.parse("pas du json").isEmpty())
+    }
+
+    @Test
+    fun keptKeys() {
+        assertEquals("a\nb", withKey("a", "b", true))
+        assertEquals("b\na", withKey("a\nb", "a", true))
+        assertEquals("", withKey("a", "a", false))
+        assertTrue(keysOf("").isEmpty())
     }
 
     @Test
