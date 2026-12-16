@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Victoria Launcher</string>
+    <string name="app_name">LamaLauncher</string>
     <string name="accessibility_description">Consente di aprire il pannello delle notifiche scorrendo verso il basso. Victoria Launcher non legge né interagisce con il contenuto dello schermo.</string>
 
     <!-- Shared actions -->

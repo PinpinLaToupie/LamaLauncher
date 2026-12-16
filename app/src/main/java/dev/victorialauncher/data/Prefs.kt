@@ -350,8 +350,24 @@ class Prefs(private val context: Context) {
      *
      * Parsed fully before anything is written: a half-read file that had already cleared the
      * store would leave someone with neither their old set-up nor the one they were restoring.
+     *
+     * A file may also carry a "setup": favorites and folders that name apps by label, for a
+     * set-up written by hand or read off another launcher. Component keys are only known on
+     * the phone, so those names are looked up in [installed] here.
      */
-    suspend fun importJson(text: String): Boolean {
+    suspend fun importJson(text: String, installed: List<AppInfo> = emptyList()): Boolean {
+        val candidates = installed
+            .filter { it.kind == EntryKind.APP && it.userSerial == 0L }
+            .map { SetupCandidate(it.key, it.label, it.componentName.packageName) }
+        val setup = runCatching { JSONObject(text).optJSONObject("setup") }.getOrNull()
+        // Asked for before the app list is in: every name would be unknown, and the import
+        // would clear the store only to leave empty folders behind.
+        if (setup != null && candidates.isEmpty()) return false
+        val setupFolders = runCatching { readSetupFolders(setup, candidates) }.getOrNull() ?: return false
+        val setupFavorites = runCatching {
+            matchSetupApps(readSetupApps(setup?.optJSONArray("favorites")), candidates)
+        }.getOrNull() ?: return false
+
         val parsed = runCatching {
             val root = JSONObject(text)
             if (root.optInt("format") != EXPORT_FORMAT) return false
@@ -387,8 +403,33 @@ class Prefs(private val context: Context) {
                 @Suppress("UNCHECKED_CAST")
                 store[key as Preferences.Key<Any>] = value
             }
+            if (setupFolders.isNotEmpty()) store[Keys.FOLDERS] = foldersToJson(setupFolders)
+            if (setupFavorites.isNotEmpty()) store.writeFavorites(setupFavorites)
         }
         return true
+    }
+
+    /** Each entry is a label, or an object with a label and the package it must start with. */
+    private fun readSetupApps(array: JSONArray?): List<SetupApp> =
+        (0 until (array?.length() ?: 0)).map { i ->
+            val entry = array!!.get(i)
+            if (entry is JSONObject) {
+                SetupApp(entry.getString("label"), entry.optString("package").ifBlank { null })
+            } else {
+                SetupApp(entry.toString())
+            }
+        }
+
+    private fun readSetupFolders(setup: JSONObject?, candidates: List<SetupCandidate>): List<Folder> {
+        val array = setup?.optJSONArray("folders") ?: return emptyList()
+        return (0 until array.length()).map { i ->
+            val folder = array.getJSONObject(i)
+            Folder(
+                id = "setup-$i",
+                name = folder.getString("name"),
+                apps = matchSetupApps(readSetupApps(folder.optJSONArray("apps")), candidates),
+            )
+        }
     }
 
     /** Favorites are stored as one newline-joined string; these are the only two readers. */

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Victoria Launcher</string>
+    <string name="app_name">LamaLauncher</string>
     <string name="accessibility_description">Lets the swipe-down gesture open the notification shade. Victoria Launcher does not read or act on screen content.</string>
 
     <!-- Shared actions -->

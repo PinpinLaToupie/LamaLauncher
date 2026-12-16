@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Victoria Launcher</string>
+    <string name="app_name">LamaLauncher</string>
     <string name="accessibility_description">Pozwala gestem przesunięcia w dół otwierać obszar powiadomień. Victoria Launcher nie odczytuje zawartości ekranu ani nie wchodzi z nią w interakcje.</string>
 
     <!-- Shared actions -->

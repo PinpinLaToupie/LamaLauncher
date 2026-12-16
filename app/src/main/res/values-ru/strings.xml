@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Victoria Launcher</string>
+    <string name="app_name">LamaLauncher</string>
     <string name="accessibility_description">Позволяет открывать панель уведомлений жестом смахивания вниз. Victoria Launcher не умеет читать содержимое экрана.</string>
 
     <!-- Общие действия -->

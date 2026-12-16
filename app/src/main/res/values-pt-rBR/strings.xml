@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Victoria Launcher</string>
+    <string name="app_name">LamaLauncher</string>
     <string name="accessibility_description">Permite que o gesto de deslizar para baixo abra a central de notificações. O Victoria Launcher não lê nem executa ações no conteúdo da tela.</string>
 
     <!-- Shared actions -->

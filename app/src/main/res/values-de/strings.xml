@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Victoria Launcher</string>
+    <string name="app_name">LamaLauncher</string>
     <string name="accessibility_description">Ermöglicht das Öffnen der Benachrichtigungsleiste per Wischen nach unten. Victoria Launcher liest keine Bildschirminhalte und reagiert nicht darauf.</string>
 
     <!-- Shared actions -->

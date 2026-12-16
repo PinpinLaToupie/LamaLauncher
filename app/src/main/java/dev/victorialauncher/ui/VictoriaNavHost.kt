@@ -576,7 +576,7 @@ fun VictoriaNavHost(
                     context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                 }.getOrNull()
             }
-            val ok = text != null && app.prefs.importJson(text)
+            val ok = text != null && app.prefs.importJson(text, appsAndSpace.apps)
             Toast.makeText(
                 context,
                 if (ok) R.string.settings_import_done else R.string.settings_backup_failed,

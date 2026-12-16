@@ -64,15 +64,15 @@ fun widgetTypeface(font: AppFont, fontFile: String?): Typeface = when (font) {
 private val customTypefaceCache = mutableMapOf<String, Typeface>()
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF7FD1E0),
-    onPrimary = Color(0xFF00363F),
+    primary = Color(0xFF7FD3C6),
+    onPrimary = Color(0xFF00382F),
     background = Color.Transparent,
     surface = Color(0xFF1B2733),
     onSurface = Color(0xFFE3E8EC),
 )
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF10707F),
+    primary = Color(0xFF16877A),
     background = Color.Transparent,
     surface = Color(0xFFF3F6F8),
     onSurface = Color(0xFF1B2733),

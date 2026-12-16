@@ -26,11 +26,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.victorialauncher"
+        applicationId = "fr.lamadigital.launcher"
         minSdk = 26
         targetSdk = 35
         versionCode = 173
-        versionName = "0.99.3"
+        versionName = "0.99.3-lama1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -56,7 +56,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = if (hasSigningConfig) signingConfigs.getByName("release") else null
+            signingConfig = if (hasSigningConfig) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
     }
 

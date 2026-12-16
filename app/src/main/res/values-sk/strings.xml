@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Victoria Launcher</string>
+    <string name="app_name">LamaLauncher</string>
     <string name="accessibility_description">Umožňuje gesto potiahnutia nadol otvoriť oznamovaciu plochu. Victoria Launcher nečíta ani nereaguje na obsah obrazovky.</string>
 
     <!-- Shared actions -->

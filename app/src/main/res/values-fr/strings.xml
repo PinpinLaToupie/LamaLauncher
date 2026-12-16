@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Victoria Launcher</string>
+    <string name="app_name">LamaLauncher</string>
     <string name="accessibility_description">Permet au geste de balayage vers le bas d\'ouvrir le volet des notifications. Victoria Launcher ne lit pas le contenu de l\'écran et n\'agit pas dessus.</string>
 
     <!-- Shared actions -->

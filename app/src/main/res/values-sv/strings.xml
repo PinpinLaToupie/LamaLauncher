@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Victoria Launcher</string>
+    <string name="app_name">LamaLauncher</string>
     <string name="accessibility_description">Gör så att svep-ner-gesten öppnar aviseringsfältet. Victoria Launcher varken läser av eller agerar på skärminnehållet.</string>
 
     <!-- Shared actions -->
