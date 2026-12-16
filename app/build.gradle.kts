@@ -29,8 +29,8 @@ android {
         applicationId = "fr.lamadigital.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 173
-        versionName = "0.99.3-lama1"
+        versionCode = 174
+        versionName = "0.99.3-lama2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -43,6 +43,18 @@ android {
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
             }
+        }
+    }
+
+    // Play Protect refuses any app downloaded by a browser that declares notification or
+    // accessibility access. "leger" leaves both out so it installs from the phone itself;
+    // "complet" has everything and goes on over USB. Same id and key, so one replaces the other.
+    flavorDimensions += "acces"
+    productFlavors {
+        create("leger") { dimension = "acces" }
+        create("complet") {
+            dimension = "acces"
+            isDefault = true
         }
     }
 

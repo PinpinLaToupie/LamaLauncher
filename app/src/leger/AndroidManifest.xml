@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Without the two services Play Protect blocks a downloaded app for. What they power
+     (notifications, Now Playing, double-tap to lock) reads as "access not granted" here. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <service
+            android:name="dev.victorialauncher.service.VictoriaAccessibilityService"
+            tools:node="remove" />
+        <service
+            android:name="dev.victorialauncher.media.NowPlayingListenerService"
+            tools:node="remove" />
+    </application>
+</manifest>
