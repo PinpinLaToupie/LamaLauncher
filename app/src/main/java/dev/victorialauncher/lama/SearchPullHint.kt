@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +51,6 @@ fun SearchPullHint(pulled: () -> Float, ready: Boolean, label: String, modifier:
     ) {
         Icon(Icons.Filled.Search, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))
-        Text(if (ready) "Relâche pour ouvrir" else "Tire pour ouvrir $label", color = ink, fontSize = 15.sp)
+        Text(if (ready) "Relâche pour ouvrir" else "Tire pour ouvrir $label", color = ink, fontSize = 15.sp, style = LocalTextStyle.current.copy(shadow = null))
     }
 }
