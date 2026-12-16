@@ -369,6 +369,8 @@ fun HomeScreen(
     onOpenSheet: () -> Unit,
     /** The clock and the weather, above everything that can be reordered. */
     header: @Composable () -> Unit,
+    /** The last apps opened, after everything else. */
+    recents: @Composable () -> Unit,
     /** The app a button in the bottom corner opens, or null when there is no button. */
     cornerButtonApp: AppInfo?,
     onOpenCornerApp: (AppInfo) -> Unit,
@@ -1478,6 +1480,7 @@ fun HomeScreen(
             // The last favorite comes to rest clear of the gesture bar, under the thumb.
             if (!editMode) {
                 if (searchButton && swipeUpOpensAppList) SearchButton(contentColor, onPullSearch)
+                Box(stripInset) { recents() }
                 Spacer(Modifier.navigationBarsPadding().height(20.dp))
             }
         }

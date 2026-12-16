@@ -32,7 +32,7 @@ object EntryKeys {
     /** The one row that locks and unlocks the private space. */
     const val PRIVATE_SPACE = "private:space"
 
-    private const val USER_SUFFIX = "|u"
+    const val USER_SUFFIX = "|u"
     private val userSuffixPattern = Regex("""\|u(\d+)$""")
 
     /** The longest shortcut id this store will keep; a publisher's id has no length limit of its own. */

@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Height
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LocationCity
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
@@ -248,6 +249,7 @@ fun LamaSheet(
                         Group(
                             { Chips("Tirer vers le haut pour chercher", SearchPull.entries, { it.label }, prefs.searchPull) { set(prefs.copy(searchPull = it)) } },
                             { SwitchRow(Icons.Filled.Search, "Bouton Rechercher", "Sous le dernier favori", prefs.searchButton) { set(prefs.copy(searchButton = it)) } },
+                            { SwitchRow(Icons.Filled.History, "Dernières applis ouvertes", "Deux lignes de cinq logos", prefs.recentOn) { set(prefs.copy(recentOn = it)) } },
                             { LinkRow(Icons.Filled.SwipeUp, "Gestes") { leave { onNavigate("settings?section=GESTURES") } } },
                             { LinkRow(Icons.Filled.Notifications, "Notifications et musique") { leave { onNavigate("settings?section=NOTIFICATIONS") } } },
                         )

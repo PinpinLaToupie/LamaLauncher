@@ -46,6 +46,7 @@ prefs = {
     "lama_clock_size": 150, "lama_clock_layout": "CHEVAUCHEE", "lama_clock_font": "BULLE", "lama_clock_tint": "DEUX_TONS",
     "lama_second_on": True, "lama_second_city": "Sydney", "lama_second_zone": "Australia/Sydney",
     "lama_second_latitude": -33.87, "lama_second_longitude": 151.21,
+    "lama_recent_apps": "\n".join(reversed(apps[2:14])),
     "lama_weather_city": "Paris", "lama_weather_latitude": 48.85, "lama_weather_longitude": 2.35,
 }
 open(sys.argv[1], "wb").write(b"".join(field(1, field(1, k.encode()) + field(2, value(v))) for k, v in prefs.items()))

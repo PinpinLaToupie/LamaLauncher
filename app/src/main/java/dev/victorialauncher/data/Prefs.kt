@@ -15,6 +15,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import dev.victorialauncher.lama.LamaPrefs
+import dev.victorialauncher.lama.withRecent
 import dev.victorialauncher.ui.home.HomeLayout
 import dev.victorialauncher.ui.theme.DEFAULT_SHADOW_STRENGTH
 import dev.victorialauncher.ui.theme.SHADOW_STRENGTH_RANGE
@@ -231,6 +232,7 @@ class Prefs(private val context: Context) {
         val SORT_BY_USAGE = booleanPreferencesKey("sort_by_usage")
         val SORT_BY_ICON_COLOR = booleanPreferencesKey("sort_by_icon_color")
         val LAUNCH_COUNTS = stringPreferencesKey(PREF_LAUNCH_COUNTS)
+        val RECENT_APPS = stringPreferencesKey("lama_recent_apps")
         val EDGE_ZONE_WIDTH_DP = intPreferencesKey("edge_zone_width_dp")
         val EDGE_ZONE_INSET_DP = intPreferencesKey("edge_zone_inset_dp")
         val EDGE_ZONE_INSET_AUTO = booleanPreferencesKey("edge_zone_inset_auto")
@@ -880,6 +882,12 @@ class Prefs(private val context: Context) {
         data.map { it[Keys.NOTIFICATION_BADGE_COLOR] }.distinctUntilChanged()
 
     /** How far down the screen a scrubbed letter is parked, as a percentage of the viewport. */
+    private fun readRecentApps(pref: Preferences): List<String> =
+        pref[Keys.RECENT_APPS]?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
+
+    /** The apps opened from here, newest first. */
+    val recentApps: Flow<List<String>> = data.map { readRecentApps(it) }.distinctUntilChanged()
+
     val lama: Flow<LamaPrefs> = data.map { LamaPrefs.read(it) }.distinctUntilChanged()
 
     /** Read and written in one go, so a place found meanwhile and a setting touched both stand. */
@@ -1693,6 +1701,10 @@ class Prefs(private val context: Context) {
             val map = jsonToMap(pref[Keys.LAUNCH_COUNTS]).toMutableMap()
             map[componentKey] = ((map[componentKey]?.toIntOrNull() ?: 0) + 1).toString()
             pref[Keys.LAUNCH_COUNTS] = mapToJson(map)
+            // Only the main profile's: what is opened in a private space is nobody's business here.
+            if (!componentKey.contains(EntryKeys.USER_SUFFIX)) {
+                pref[Keys.RECENT_APPS] = withRecent(readRecentApps(pref), componentKey).joinToString("\n")
+            }
         }
     }
 

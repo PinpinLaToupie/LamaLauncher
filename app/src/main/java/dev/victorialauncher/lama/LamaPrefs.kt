@@ -52,6 +52,8 @@ data class LamaPrefs(
     val secondLongitude: Float = 0f,
     val secondZone: String = "",
     val searchButton: Boolean = true,
+    /** Whether the last apps opened stand under that button. */
+    val recentOn: Boolean = true,
     val phantomClockGone: Boolean = false,
 ) {
     val hasCity: Boolean get() = city.isNotBlank()
@@ -83,6 +85,7 @@ data class LamaPrefs(
         to[SECOND_LONGITUDE] = secondLongitude
         to[SECOND_ZONE] = secondZone
         to[SEARCH_BUTTON] = searchButton
+        to[RECENT_ON] = recentOn
         to[PHANTOM_CLOCK_GONE] = phantomClockGone
     }
 
@@ -113,6 +116,7 @@ data class LamaPrefs(
         private val SECOND_LATITUDE = floatPreferencesKey("lama_second_latitude")
         private val SECOND_LONGITUDE = floatPreferencesKey("lama_second_longitude")
         private val SECOND_ZONE = stringPreferencesKey("lama_second_zone")
+        private val RECENT_ON = booleanPreferencesKey("lama_recent_on")
         private val SEARCH_BUTTON = booleanPreferencesKey("lama_search_button")
         private val PHANTOM_CLOCK_GONE = booleanPreferencesKey("lama_phantom_clock_gone")
 
@@ -142,6 +146,7 @@ data class LamaPrefs(
                 secondLatitude = from[SECOND_LATITUDE] ?: base.secondLatitude,
                 secondLongitude = from[SECOND_LONGITUDE] ?: base.secondLongitude,
                 secondZone = from[SECOND_ZONE] ?: base.secondZone,
+                recentOn = from[RECENT_ON] ?: base.recentOn,
                 searchButton = from[SEARCH_BUTTON] ?: base.searchButton,
                 phantomClockGone = from[PHANTOM_CLOCK_GONE] ?: base.phantomClockGone,
                 searchPull = SearchPull.entries.firstOrNull { it.name == from[SEARCH_PULL] } ?: base.searchPull,

@@ -109,6 +109,7 @@ import androidx.compose.runtime.Immutable
 import android.content.res.Configuration
 import android.net.Uri
 import dev.victorialauncher.R
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -117,7 +118,9 @@ import dev.victorialauncher.lama.HomeHeader
 import dev.victorialauncher.lama.LamaPrefs
 import dev.victorialauncher.lama.LamaSheet
 import dev.victorialauncher.lama.LookValues
+import dev.victorialauncher.lama.RecentAppsGrid
 import dev.victorialauncher.lama.SheetPage
+import dev.victorialauncher.lama.recentApps
 import dev.victorialauncher.lama.at
 
 /** Width of the invisible strip at each screen edge that opens the app list. */
@@ -918,6 +921,24 @@ fun HomeRoute(
                 onSwipeUpAction = when (val action = settings.swipeUpAction) {
                     null, EntryKeys.APP_LIST -> null
                     else -> { { runGestureAction(action) } }
+                },
+                recents = {
+                    if (lama.recentOn) {
+                        val opened by app.prefs.recentApps.collectAsState(initial = emptyList())
+                        val shown = remember(opened, launchCounts, hiddenApps, appsByKey) {
+                            recentApps(opened, launchCounts, hiddenApps, appsByKey)
+                        }
+                        RecentAppsGrid(
+                            apps = shown,
+                            displayName = { nameOverrides[it.key] ?: it.label },
+                            iconSizeDp = settings.iconSizeDp,
+                            onLaunch = { launchEntry(it) },
+                            onAppInfo = { app.appRepository.openAppInfo(it) },
+                            onTurnOff = { scope.launch { app.prefs.updateLama { it.copy(recentOn = false) } } },
+                            // The letters run down this side of the screen.
+                            modifier = Modifier.padding(end = if (stripAlwaysVisible && settings.edgeSide != EdgeSide.LEFT) 44.dp else 0.dp),
+                        )
+                    }
                 },
                 searchPull = lama.searchPull,
                 searchButton = lama.searchButton,
