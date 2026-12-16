@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -243,7 +244,9 @@ private fun OverlappingDigits(
                         blendMode = BlendMode.Clear,
                     )
                 }
-                drawText(glyph, if (i % 2 == 0) first else second, at)
+                // Said out loud: the glyph's paint is shared with the outline above and stays hollow
+                // until it is told to fill again.
+                drawText(glyph, if (i % 2 == 0) first else second, at, drawStyle = Fill)
             }
         }
     }

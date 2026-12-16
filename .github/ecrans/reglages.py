@@ -36,13 +36,14 @@ names = ("Banque Bouffe Code Crypto Film Google IA Jeux Maison Microsoft Musique
 folders = [{"id": f"t{i}", "name": n, "apps": [apps[(i + k) % len(apps)] for k in range(3 + i % 7)]}
            for i, n in enumerate(names)]
 prefs = {
-    "folders_json": json.dumps(folders), "favorites_order": "\n".join(apps[:9]), "favorites_ever_set": True,
+    "folders_json": json.dumps(folders), "favorites_order": "\n".join(apps[:10]), "favorites_ever_set": True,
     "welcome_seen": True, "layout_defaults_version": 1, "icon_size_dp": 48, "label_size_sp": 18,
     "edge_side": "RIGHT", "az_strip_visibility": "ALWAYS", "always_show_az": True,
     "az_band_top_fraction": 0.43, "az_band_height_fraction": 0.51, "scrub_style": "RIPPLE",
     "scrub_bubble_shape": "CIRCLE", "scrub_reach_percent": 90, "section_top_percent": 40,
     "folders_in_app_list": True, "folders_at_top": True, "swipe_up_opens_search": True,
     "applist_search_enabled": True, "dim_home_alpha": 0.25, "dim_wallpaper_alpha": 0.45,
+    "lama_clock_layout": "CHEVAUCHEE", "lama_clock_font": "BULLE", "lama_clock_tint": "DEUX_TONS",
     "lama_weather_city": "Paris", "lama_weather_latitude": 48.85, "lama_weather_longitude": 2.35,
 }
 open(sys.argv[1], "wb").write(b"".join(field(1, field(1, k.encode()) + field(2, value(v))) for k, v in prefs.items()))

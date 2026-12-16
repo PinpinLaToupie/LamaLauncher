@@ -20,25 +20,13 @@ X=960;  T=1006; B=2200          # the strip: 43 % to 94 % of 2340
 me DOWN $X 1020; me MOVE $X 1030; me MOVE $X 1032; shot 02-dossiers-doigt .8
 me UP $X 1032; sleep 1
 adb shell input keyevent KEYCODE_HOME; sleep 2
-adb shell input swipe 600 2080 600 1200 250; shot 03-balayage-recherche 3
-adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; shot 04-retour 2
+me DOWN 600 2080; me MOVE 600 2000; me MOVE 600 1900; me MOVE 600 1800; shot 03-tire-un-peu .5
+me MOVE 600 1600; me MOVE 600 1400; shot 04-tire-beaucoup .5
+me MOVE 600 1200; me UP 600 1200; shot 05-relache .4; shot 06-apres 3
 adb shell input keyevent KEYCODE_HOME; sleep 2
-adb shell input swipe 800 1300 800 1300 900; sleep 2
-adb shell input tap 400 1490; shot 05-horloge-moitie 2
-adb shell input swipe 500 1900 500 900 400; shot 06-horloge-plein 2
-adb shell input swipe 500 1900 500 900 400; shot 07-horloges-suite 2
-adb shell input swipe 500 2000 500 300 300; shot 08-horloge-composer 2
-adb shell input swipe 500 600 500 1900 300; sleep 1; adb shell input swipe 500 900 500 1500 400; sleep 1
-adb shell input tap 780 1300; shot 09-horloge-choisie 2
-adb shell input keyevent KEYCODE_BACK; shot 10-retour-racine 2
-adb shell input keyevent KEYCODE_BACK; shot 11-accueil-nouvelle-horloge 2
-adb shell input swipe 800 1300 800 1300 900; sleep 2
-adb shell input tap 400 1680; shot 12-meteo 2
-adb shell input swipe 500 1900 500 900 400; shot 13-meteo-plein 2
+adb shell input swipe 600 2080 600 1200 250; shot 07-geste-rapide .3; shot 08-apres 2
 adb shell input keyevent KEYCODE_HOME; sleep 2
-adb shell input swipe 800 1300 800 1300 900; sleep 2
-adb shell input swipe 500 1900 500 900 400; sleep 1
-adb shell input tap 400 900; shot 14-taille 2
-adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input tap 400 1080; shot 15-apparence 3
-adb shell input keyevent KEYCODE_BACK; shot 16-retour-accueil 2
+adb shell input swipe 800 1500 800 600 400; shot 09-depuis-le-milieu .3; shot 10-apres 2
+adb shell input text gma; shot 11-texte 2
+adb shell dumpsys window | grep -i "mCurrentFocus\|mImeWindowVis"
 echo "--- crash"; adb logcat -d -b crash | tail -60
