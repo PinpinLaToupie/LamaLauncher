@@ -1640,7 +1640,9 @@ fun AppListScreen(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     val swatch = scrubSwatch(scrubLetter)
-                    if (swatch == null) {
+                    if (scrubLetter == FOLDERS_LETTER) {
+                        Icon(Icons.Filled.Folder, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
+                    } else if (swatch == null) {
                         Text(
                             scrubLetter.toString(),
                             color = Color.White,

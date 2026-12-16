@@ -2,7 +2,23 @@
 package dev.victorialauncher.ui.home
 
 import dev.victorialauncher.ui.common.topBarInsets
+import android.os.SystemClock
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import android.widget.Toast
+import androidx.compose.animation.core.AnimationEndReason
+import androidx.compose.animation.rememberSplineBasedDecay
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import dev.victorialauncher.lama.SearchPull
+import dev.victorialauncher.lama.SearchPullHint
+import kotlinx.coroutines.CoroutineStart
+import kotlin.math.exp
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.calculateTargetValue
@@ -105,7 +121,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
@@ -219,6 +234,10 @@ private fun buildHomeItems(
     }
 }
 
+/** How long the stack has to have been still before a push past its end counts as one. */
+private const val END_PULL_REST_MS = 250L
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     /** The side an always-present A-Z strip occupies, so content can keep out from under it. */
@@ -315,9 +334,10 @@ fun HomeScreen(
     onEditScrubBand: () -> Unit,
     centerFavorites: Boolean,
     swipeUpOpensAppList: Boolean,
-    /** Total distance dragged up past the end, and this frame's share of it. */
-    onSwipeUpDrag: (total: Float, delta: Float) -> Unit,
-    onSwipeUpEnd: (velocity: Float) -> Unit,
+    /** Opens the list and its search, once a pull past the end has been let go far enough. */
+    onPullSearch: () -> Unit,
+    /** How far that pull has to go. Nothing opens before it does, however fast the flick. */
+    searchPull: SearchPull,
     /** What a push up past the end does when it is not the app list (#194); null for nothing. */
     onSwipeUpAction: (() -> Unit)? = null,
     quickLaunchEnabled: Boolean,
@@ -451,6 +471,10 @@ fun HomeScreen(
     // is why reordering the two together threw them about and reordering either alone did not.
     val itemHeights = remember { HashMap<String, Int>() }
     val itemTops = remember { HashMap<String, Float>() }
+    // The same tops with the scroll taken back out. What is worked out from where the rows sit
+    // must not change as they scroll by: it did, and the whole screen recomposed every frame.
+    val itemRestTops = remember { HashMap<String, Float>() }
+    val offsetY = remember { Animatable(0f) }
 
     val homeItems = remember(favorites, layout, showWidgetSlot, showNowPlaying, loneIds) {
         buildHomeItems(favorites, layout, showWidgetSlot, showNowPlaying, loneIds)
@@ -524,6 +548,7 @@ fun HomeScreen(
         val present = displayItems.map { measureKey(it) }.toSet()
         itemHeights.keys.retainAll { it in present }
         itemTops.keys.retainAll { it in present }
+        itemRestTops.keys.retainAll { it in present }
     }
 
     // Measured span of the favorites, handed up so the A-Z strip can match it.
@@ -538,15 +563,15 @@ fun HomeScreen(
 
     fun refreshFavBounds() {
         val blocks = displayItems.filter { it.layoutToken != null }.mapNotNull { item ->
-            val top = itemTops[measureKey(item)] ?: return@mapNotNull null
+            val top = itemRestTops[measureKey(item)] ?: return@mapNotNull null
             val height = itemHeights[measureKey(item)] ?: return@mapNotNull null
             top to top + height
         }
         if (blocks != widgetBlocks) widgetBlocks = blocks
         val first = displayItems.firstOrNull { it.layoutToken == null } ?: return
         val last = displayItems.lastOrNull { it.layoutToken == null } ?: return
-        val top = itemTops[measureKey(first)] ?: return
-        val bottom = (itemTops[measureKey(last)] ?: return) +
+        val top = itemRestTops[measureKey(first)] ?: return
+        val bottom = (itemRestTops[measureKey(last)] ?: return) +
             (itemHeights[measureKey(last)] ?: return)
         if (bottom <= top) return
         val current = favBounds
@@ -563,10 +588,17 @@ fun HomeScreen(
 
     val peekPullPx = with(density) { 30.dp.toPx() }
     val deepPullPx = with(density) { 200.dp.toPx() }
-    val swipeUpActionPx = with(density) { 120.dp.toPx() }
+    val searchPullPx = with(density) { searchPull.distanceDp.dp.toPx() }
     val quickLaunchPx = with(density) { 80.dp.toPx() }
     var rawPullDown by remember { mutableFloatStateOf(0f) }
-    var rawPullUp by remember { mutableFloatStateOf(0f) }
+    /** How far the finger has pulled past the end. Read while drawing only. */
+    val endPull = remember { Animatable(0f) }
+    var endPullReady by remember { mutableStateOf(false) }
+    // Whether the drag in hand began with the stack already at rest at its end. One that only
+    // arrives there is scrolling, and stops there; going on takes a gesture of its own.
+    var endPullAllowed by remember { mutableStateOf(false) }
+    var settledAt by remember { mutableLongStateOf(0L) }
+    val homeFling = rememberSplineBasedDecay<Float>()
     var pullActionFired by remember { mutableStateOf(false) }
     var peekFired by remember { mutableStateOf(false) }
 
@@ -625,7 +657,6 @@ fun HomeScreen(
     }
 
     // Free vertical drag with spring bounce at both ends, outside edit mode.
-    val offsetY = remember { Animatable(0f) }
     var viewportHeight by remember { mutableIntStateOf(0) }
     var contentHeight by remember { mutableIntStateOf(0) }
     val minOffset = remember(viewportHeight, contentHeight) {
@@ -692,7 +723,7 @@ fun HomeScreen(
         val appliedTopPx = with(density) { padOf(PaddingSlot.FAVORITES_TOP).dp.toPx() }
         // Everything stacked above the favorites' own gap — a widget, Now Playing, their
         // paddings — measured rather than assumed, so this works whatever is up there.
-        val above = (top - rootY - offsetY.value) - appliedTopPx
+        val above = (top - rootY) - appliedTopPx
         val desiredPx = ((viewportHeight - blockHeight) / 2f - above).coerceAtLeast(0f)
         val desiredDp = with(density) { desiredPx.toDp().value.roundToInt() }
         // Subtracting the applied gap makes this idempotent, so it settles in one pass; the
@@ -717,14 +748,20 @@ fun HomeScreen(
                 enabled = !editMode && liveSlot == null,
                 onDragStarted = {
                     rawPullDown = 0f
-                    rawPullUp = 0f
                     pullActionFired = false
                     peekFired = false
+                    // A home screen that fits has no end to scroll to, so any push up is one.
+                    val rested = SystemClock.uptimeMillis() - settledAt > END_PULL_REST_MS
+                    endPullAllowed = searchPull != SearchPull.OFF &&
+                        (swipeUpOpensAppList || onSwipeUpAction != null) &&
+                        offsetY.value <= minOffset + 2f &&
+                        (minOffset == 0f || (rested && !offsetY.isRunning))
+                    endPullReady = false
                 },
                 state = rememberDraggableState { delta ->
                     // Undamped downward travel once already at the top drives the status-bar
                     // gestures; the damped offset would need more than a screen of dragging.
-                    if (delta > 0f && offsetY.value >= -2f) {
+                    if (delta > 0f && offsetY.value >= -2f && endPull.value == 0f) {
                         rawPullDown += delta
                         if (!pullActionFired && rawPullDown > deepPullPx) {
                             pullActionFired = true
@@ -734,50 +771,60 @@ fun HomeScreen(
                             onPeekStatusBar()
                         }
                     }
-                    // The mirror of the pull-down, measured from the bottom of the stack.
-                    // Reported as it happens rather than fired once at a threshold, so the
-                    // list can come in under the finger instead of appearing fully formed.
-                    if (swipeUpOpensAppList && delta < 0f && offsetY.value <= minOffset + 2f) {
-                        rawPullUp -= delta
-                        onSwipeUpDrag(rawPullUp, -delta)
-                    } else if (onSwipeUpAction != null && delta < 0f && offsetY.value <= minOffset + 2f) {
-                        rawPullUp -= delta
-                    }
-                    scope.launch {
+                    if (endPullAllowed && (endPull.value > 0f || (delta < 0f && offsetY.value <= minOffset + 2f))) {
+                        val pulled = (endPull.value - delta).coerceAtLeast(0f)
+                        val ready = pulled >= searchPullPx
+                        if (ready != endPullReady) {
+                            endPullReady = ready
+                            HapticUtil.tick(view, hapticsEnabled)
+                        }
+                        // The rows give a little, which is what says the end has been reached.
+                        val give = searchPullPx * 0.45f * (1f - exp(-pulled / searchPullPx))
+                        scope.launch(start = CoroutineStart.UNDISPATCHED) { endPull.snapTo(pulled) }
+                        scope.launch(start = CoroutineStart.UNDISPATCHED) { offsetY.snapTo(minOffset - give) }
+                    } else {
                         val next = offsetY.value + delta
-                        val outOfBounds = next > 0f || next < minOffset
-                        val applied = if (outOfBounds) offsetY.value + delta * 0.4f else next
-                        offsetY.snapTo(applied)
+                        val over = if (next > 0f) next else if (next < minOffset) minOffset - next else 0f
+                        // Harder to pull the further out it is, like the list's own ends.
+                        val share = if (over == 0f) 1f else 0.45f / (1f + over / deepPullPx)
+                        scope.launch(start = CoroutineStart.UNDISPATCHED) { offsetY.snapTo(offsetY.value + delta * share) }
                     }
                 },
                 onDragStopped = { velocity ->
                     if (!pullActionFired && rawPullDown > peekPullPx && velocity > 2200f) {
                         onExpandShade()
                     }
-                    if (swipeUpOpensAppList && rawPullUp > 0f) onSwipeUpEnd(velocity)
-                    // Fired on release, once: an app or the recents screen has nothing to show
-                    // part of the way in, the way the list does.
-                    if (!swipeUpOpensAppList && onSwipeUpAction != null &&
-                        (rawPullUp > swipeUpActionPx || (rawPullUp > peekPullPx && velocity < -1200f))
-                    ) {
-                        onSwipeUpAction()
-                    }
                     rawPullDown = 0f
-                    rawPullUp = 0f
                     pullActionFired = false
                     peekFired = false
 
-                    val decay = exponentialDecay<Float>(frictionMultiplier = 1.6f)
-                    val target = decay.calculateTargetValue(offsetY.value, velocity)
-                        .coerceIn(minOffset, 0f)
-                    offsetY.animateTo(
-                        targetValue = target,
-                        initialVelocity = velocity,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioLowBouncy,
-                            stiffness = Spring.StiffnessMediumLow,
-                        ),
-                    )
+                    val wasPulling = endPull.value > 0f
+                    if (wasPulling) {
+                        // Let go past the mark, and not while on the way back down.
+                        if (endPullReady && velocity < 600f) {
+                            if (swipeUpOpensAppList) onPullSearch() else onSwipeUpAction?.invoke()
+                        }
+                        endPullReady = false
+                        scope.launch { endPull.animateTo(0f, spring(stiffness = Spring.StiffnessMedium)) }
+                    }
+                    val bounce = spring<Float>(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)
+                    val inside = offsetY.value in minOffset..0f
+                    if (wasPulling || !inside) {
+                        offsetY.animateTo(offsetY.value.coerceIn(minOffset, 0f), bounce, if (wasPulling) 0f else velocity)
+                    } else {
+                        // The platform's own fling, so the home screen glides like every other
+                        // list on the phone, with what speed is left spent on a soft stop.
+                        val end = try {
+                            offsetY.updateBounds(minOffset, 0f)
+                            offsetY.animateDecay(velocity, homeFling)
+                        } finally {
+                            offsetY.updateBounds(null, null)
+                        }
+                        if (end.endReason == AnimationEndReason.BoundReached) {
+                            offsetY.animateTo(offsetY.value.coerceIn(minOffset, 0f), bounce, end.endState.velocity * 0.3f)
+                        }
+                    }
+                    settledAt = SystemClock.uptimeMillis()
                 },
             )
             .then(
@@ -831,6 +878,36 @@ fun HomeScreen(
                 )
             },
     ) {
+        val statusBarPx = WindowInsets.statusBarsIgnoringVisibility.getTop(density)
+        Box(
+            Modifier
+                .fillMaxSize()
+                // Rows going up under the clock and the battery dissolve instead of running
+                // through them. Only while something is up there: at rest it costs nothing.
+                .graphicsLayer {
+                    compositingStrategy = if (!editMode && offsetY.value < 0f) {
+                        CompositingStrategy.Offscreen
+                    } else {
+                        CompositingStrategy.Auto
+                    }
+                }
+                .drawWithContent {
+                    drawContent()
+                    val away = if (editMode) 0f else (-offsetY.value / 48.dp.toPx()).coerceIn(0f, 1f)
+                    if (away > 0f) {
+                        val clear = statusBarPx * 0.6f
+                        val full = statusBarPx + 28.dp.toPx()
+                        val hidden = Color.Black.copy(alpha = 1f - away)
+                        drawRect(
+                            Brush.verticalGradient(
+                                0f to hidden, clear / full to hidden, 1f to Color.Black, startY = 0f, endY = full,
+                            ),
+                            size = Size(size.width, full),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    }
+                },
+        ) {
         Column(
             modifier = Modifier
                 // Sideways the camera cutout is down one edge rather than along the top, and
@@ -1079,7 +1156,9 @@ fun HomeScreen(
                         .onGloballyPositioned { coords ->
                             val measured = measureKey(item)
                             itemHeights[measured] = coords.size.height
-                            itemTops[measured] = coords.positionInWindow().y
+                            val y = coords.positionInWindow().y
+                            itemTops[measured] = y
+                            itemRestTops[measured] = if (editMode) y else y - offsetY.value.roundToInt()
                             refreshFavBounds()
                         }
                         .zIndex(if (draggingIndex == index) 1f else 0f)
@@ -1366,7 +1445,17 @@ fun HomeScreen(
                 }
             }
             }
+            // The last favorite comes to rest clear of the gesture bar, under the thumb.
+            if (!editMode) Spacer(Modifier.navigationBarsPadding().height(20.dp))
         }
+        }
+
+        SearchPullHint(
+            pulled = { (endPull.value / searchPullPx).coerceIn(0f, 1.4f) },
+            ready = endPullReady,
+            label = if (swipeUpOpensAppList) "la recherche" else "l'action",
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
 
         // A button in the corner nearest the thumb, for the one app reached often enough to
         // deserve a target rather than a gesture. Nothing is drawn without an app chosen for
@@ -2181,6 +2270,9 @@ internal fun FolderIcon(
     }
 }
 
+/** The size of each of the four icons drawn on a folder of [sizeDp]. */
+internal fun folderPreviewDp(sizeDp: Int): Int = (sizeDp * 0.44f).toInt()
+
 @Composable
 private fun FolderIconBody(
     members: List<AppInfo>,
@@ -2214,7 +2306,7 @@ private fun FolderIconBody(
             // Sized to fill the container rather than to sit politely inside it. At a third of
             // the icon the preview read as a small smudge beside the solid icons it shares a
             // column with, which is what a folder looked misaligned against.
-            val cell = (sizeDp * 0.44f).toInt()
+            val cell = folderPreviewDp(sizeDp)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 preview.chunked(2).forEach { rowApps ->
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {

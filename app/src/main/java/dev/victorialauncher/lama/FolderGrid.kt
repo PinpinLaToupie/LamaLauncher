@@ -50,6 +50,9 @@ import dev.victorialauncher.ui.home.FolderIcon
 /** How many folders stand side by side in the list. */
 const val FOLDER_COLUMNS = 4
 
+/** How much larger an icon over its name is drawn than one beside it. */
+const val FOLDER_TILE_EXTRA_DP = 6
+
 /** An icon over its name, as folders and the apps in them are shown. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -117,7 +120,7 @@ fun FolderGridRow(
                     onClick = { onOpen(folder) },
                     onLongClick = { menu = true },
                     modifier = Modifier.fillMaxWidth(),
-                ) { FolderIcon(members, iconSizeDp + 6, contentColor, folder.icon) }
+                ) { FolderIcon(members, iconSizeDp + FOLDER_TILE_EXTRA_DP, contentColor, folder.icon) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
                         text = { Text("Modifier l'icône et le nom") },
@@ -181,7 +184,7 @@ fun FolderPanel(
                         onClick = { onLaunch(app) },
                         onLongClick = { menu = true },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { AppIcon(app, iconSizeDp + 6) }
+                    ) { AppIcon(app, iconSizeDp + FOLDER_TILE_EXTRA_DP) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(
                             text = { Text("Infos sur l'appli") },

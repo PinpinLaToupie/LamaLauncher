@@ -218,6 +218,7 @@ fun LamaSheet(
                             { LinkRow(Icons.Filled.Apps, "Vague, lettres et liste") { leave { onNavigate("settings?section=APP_LIST") } } },
                         )
                         Group(
+                            { Chips("Tirer vers le haut pour chercher", SearchPull.entries, { it.label }, prefs.searchPull) { onSetPrefs(prefs.copy(searchPull = it)) } },
                             { LinkRow(Icons.Filled.SwipeUp, "Gestes") { leave { onNavigate("settings?section=GESTURES") } } },
                             { LinkRow(Icons.Filled.Notifications, "Notifications et musique") { leave { onNavigate("settings?section=NOTIFICATIONS") } } },
                         )

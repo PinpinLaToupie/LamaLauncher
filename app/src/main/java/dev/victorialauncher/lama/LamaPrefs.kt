@@ -8,6 +8,13 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 
+/** How far a push past the end of the favorites has to go before letting go opens the search. */
+enum class SearchPull(val label: String, val distanceDp: Int) {
+    NORMAL("Normal", 110),
+    FERME("Ferme", 170),
+    OFF("Désactivé", 110),
+}
+
 /** What LamaLauncher adds to Victoria's settings, kept in the same store so backups carry it. */
 data class LamaPrefs(
     val clockOn: Boolean = true,
@@ -24,6 +31,7 @@ data class LamaPrefs(
     val weatherApp: String = "",
     val folderGrid: Boolean = true,
     val fullScreenList: Boolean = true,
+    val searchPull: SearchPull = SearchPull.NORMAL,
 ) {
     val hasCity: Boolean get() = city.isNotBlank()
 
@@ -41,6 +49,7 @@ data class LamaPrefs(
         to[WEATHER_APP] = weatherApp
         to[FOLDER_GRID] = folderGrid
         to[FULL_SCREEN_LIST] = fullScreenList
+        to[SEARCH_PULL] = searchPull.name
     }
 
     companion object {
@@ -59,6 +68,7 @@ data class LamaPrefs(
         private val WEATHER_APP = stringPreferencesKey("lama_weather_app")
         private val FOLDER_GRID = booleanPreferencesKey("lama_folder_grid")
         private val FULL_SCREEN_LIST = booleanPreferencesKey("lama_full_screen_list")
+        private val SEARCH_PULL = stringPreferencesKey("lama_search_pull")
 
         fun read(from: Preferences): LamaPrefs {
             val base = LamaPrefs()
@@ -76,6 +86,7 @@ data class LamaPrefs(
                 weatherApp = from[WEATHER_APP] ?: base.weatherApp,
                 folderGrid = from[FOLDER_GRID] ?: base.folderGrid,
                 fullScreenList = from[FULL_SCREEN_LIST] ?: base.fullScreenList,
+                searchPull = SearchPull.entries.firstOrNull { it.name == from[SEARCH_PULL] } ?: base.searchPull,
             )
         }
     }

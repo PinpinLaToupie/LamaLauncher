@@ -446,11 +446,6 @@ fun HomeRoute(
     val openDistancePx = with(LocalDensity.current) { SWIPE_OPEN_DISTANCE.toPx() }
     val openAnim = remember { Animatable(0f) }
     val appListState = rememberLazyListState()
-    // Set once a swipe has carried past fully open and started scrolling the list, so the
-    // flick that ends it can be handed on rather than stopping dead.
-    var swipeScrolledList by remember { mutableStateOf(false) }
-    val flingDecay = rememberSplineBasedDecay<Float>()
-
     // Set while a launched app is expected to take over the screen; see closeAfterLaunch.
     var launchClose by remember { mutableStateOf<Job?>(null) }
 
@@ -923,61 +918,25 @@ fun HomeRoute(
                     null, EntryKeys.APP_LIST -> null
                     else -> { { runGestureAction(action) } }
                 },
-                onSwipeUpDrag = { total, delta ->
+                searchPull = lama.searchPull,
+                onPullSearch = {
                     appListVisible = true
-                    scope.launch { openAnim.snapTo(total.coerceAtMost(openDistancePx)) }
-                    // Once it is all the way in the finger is usually still moving, so the
-                    // rest of the drag goes to the list rather than stopping dead against it.
-                    if (total > openDistancePx) {
-                        swipeScrolledList = true
-                        appListState.dispatchRawDelta(delta)
-                    }
-                },
-                onSwipeUpEnd = { velocity ->
                     scope.launch {
-                        val settled = openAnim.value > openDistancePx * 0.4f || velocity < -1200f
-                        if (settled) {
-                            // Asked for once the list is nearly there, not on the way: a keyboard
-                            // arriving mid-animation fights the list for the same space. Nearly
-                            // rather than fully, because the spring's last few pixels take most
-                            // of a second, and that was the keyboard's delay (#151).
-                            val wantsSearch = settings.swipeUpOpensSearch && !swipeScrolledList
-                            var asked = false
-                            openAnim.animateTo(
-                                targetValue = openDistancePx,
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMediumLow,
-                                ),
-                            ) {
-                                if (wantsSearch && !asked && value >= openDistancePx * 0.9f) {
-                                    asked = true
-                                    searchFocusTick++
-                                }
-                            }
-                            if (wantsSearch && !asked) searchFocusTick++
-                        } else {
-                            openAnim.animateTo(0f, tween(160, easing = FastOutLinearInEasing))
-                            closeAppList()
-                        }
-                    }
-                    // The scrolling half of this gesture was fed the drag raw, which carries
-                    // no momentum of its own — so a flick that starts after the list is
-                    // already moving has to have its velocity handed over explicitly, or the
-                    // list stops the instant the finger leaves.
-                    if (swipeScrolledList && velocity < 0f) {
-                        scope.launch {
-                            appListState.scroll {
-                                var travelled = 0f
-                                AnimationState(initialValue = 0f, initialVelocity = -velocity)
-                                    .animateDecay(flingDecay) {
-                                        scrollBy(value - travelled)
-                                        travelled = value
-                                    }
+                        openAnim.snapTo(0f)
+                        // The keyboard is asked for part of the way in: at the start it fights
+                        // the list for the same frames, at the end it is a beat late.
+                        var asked = !settings.swipeUpOpensSearch
+                        openAnim.animateTo(
+                            targetValue = openDistancePx,
+                            animationSpec = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium),
+                        ) {
+                            if (!asked && value >= openDistancePx * 0.8f) {
+                                asked = true
+                                searchFocusTick++
                             }
                         }
+                        if (!asked) searchFocusTick++
                     }
-                    swipeScrolledList = false
                 },
                 quickLaunchEnabled = settings.quickLaunchLeft != null || settings.quickLaunchRight != null,
                 onQuickLaunch = { slot ->

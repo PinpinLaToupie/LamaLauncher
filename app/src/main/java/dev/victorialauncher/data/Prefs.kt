@@ -398,8 +398,10 @@ class Prefs(private val context: Context) {
             }
         }.getOrNull() ?: return false
 
+        // A file that says "merge" changes what it names and leaves the rest as it is.
+        val merge = runCatching { JSONObject(text).optBoolean("merge") }.getOrDefault(false)
         context.dataStore.edit { store ->
-            store.clear()
+            if (!merge) store.clear()
             parsed.forEach { (key, value) ->
                 @Suppress("UNCHECKED_CAST")
                 store[key as Preferences.Key<Any>] = value
@@ -1008,7 +1010,7 @@ class Prefs(private val context: Context) {
      * contrast is actually gained.
      */
     val textShadow: Flow<Boolean> =
-        data.map { it[Keys.TEXT_SHADOW] ?: false }.distinctUntilChanged()
+        data.map { it[Keys.TEXT_SHADOW] ?: true }.distinctUntilChanged()
 
     /** How strong that shadow is; the default is the look it shipped with. */
     val textShadowStrength: Flow<Int> =

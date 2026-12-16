@@ -75,6 +75,8 @@ import dev.victorialauncher.R
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.navigation.navArgument
 import dev.victorialauncher.ui.settings.LocalSettingsSection
+import dev.victorialauncher.lama.FOLDER_TILE_EXTRA_DP
+import dev.victorialauncher.ui.home.folderPreviewDp
 import dev.victorialauncher.data.folderIdFromToken
 import dev.victorialauncher.data.stripsOtherProfiles
 import dev.victorialauncher.media.isListenerEnabled
@@ -532,6 +534,18 @@ fun VictoriaNavHost(
     val cacheGeneration by iconCacheGeneration.collectAsState()
     LaunchedEffect(allApps, iconPackPackage, iconOverrides, listIconPx, priorityKeys, iconStyle, cacheGeneration) {
         warmIconCache(context, allApps, iconPackPackage, iconOverrides, listIconPx, iconStyle, priorityKeys)
+    }
+    // Folders draw the same icons at sizes of their own: four small ones on each tile, then
+    // larger ones in the open panel. Drawn on first sight, a screen of folders cost a hundred
+    // icons in one frame.
+    val density = LocalDensity.current
+    LaunchedEffect(folders, appsByKey, iconPackPackage, iconOverrides, iconSizeDp, iconStyle, cacheGeneration) {
+        fun px(dp: Int) = with(density) { dp.dp.roundToPx() }
+        val tile = iconSizeDp + FOLDER_TILE_EXTRA_DP
+        val previews = folders.flatMap { folder -> folder.apps.mapNotNull { appsByKey[it] }.take(4) }.distinct()
+        val members = folders.flatMap { folder -> folder.apps.mapNotNull { appsByKey[it] } }.distinct()
+        warmIconCache(context, previews, iconPackPackage, iconOverrides, px(folderPreviewDp(tile)), iconStyle, emptySet())
+        warmIconCache(context, members, iconPackPackage, iconOverrides, px(tile), iconStyle, emptySet())
     }
     // Only worked out while the list is sorted by color; null puts it back to A-Z.
     val iconColors by produceState<Map<String, Int>?>(

@@ -17,16 +17,20 @@ adb logcat -c
 adb shell input keyevent KEYCODE_HOME
 shot 01-accueil 12
 X=960;  T=1006; B=2200          # the strip: 43 % to 94 % of 2340
-me DOWN $X 1020; me MOVE $X 1030; me MOVE $X 1032; shot 02-dossiers-doigt .8
-me UP $X 1032; sleep 1
+me DOWN $X 1020; me MOVE $X 1030; me MOVE $X 1060; shot 02-dossiers-doigt 2; me UP $X 1060
 adb shell input keyevent KEYCODE_HOME; sleep 2
-me DOWN 600 2080; me MOVE 600 2000; me MOVE 600 1900; me MOVE 600 1800; shot 03-tire-un-peu .5
-me MOVE 600 1600; me MOVE 600 1400; shot 04-tire-beaucoup .5
-me MOVE 600 1200; me UP 600 1200; shot 05-relache .4; shot 06-apres 3
-adb shell input keyevent KEYCODE_HOME; sleep 2
-adb shell input swipe 600 2080 600 1200 250; shot 07-geste-rapide .3; shot 08-apres 2
-adb shell input keyevent KEYCODE_HOME; sleep 2
-adb shell input swipe 800 1500 800 600 400; shot 09-depuis-le-milieu .3; shot 10-apres 2
-adb shell input text gma; shot 11-texte 2
-adb shell dumpsys window | grep -i "mCurrentFocus\|mImeWindowVis"
+adb shell input swipe 600 1900 600 1300 600; shot 03-defile-un-peu 2
+adb shell input swipe 600 2000 600 500 120; shot 04-fin-sans-recherche 3
+adb shell input swipe 600 1900 600 1800 150; shot 05-petit-coup 2
+me DOWN 600 1900; me MOVE 600 1850; me MOVE 600 1750; shot 06-tire .5
+me MOVE 600 1600; me MOVE 600 1500; me MOVE 600 1450; shot 07-pret .5
+me MOVE 600 1700; me MOVE 600 1880; shot 08-annule .5
+me UP 600 1880; shot 09-annule-relache 2
+adb shell dumpsys gfxinfo $P reset > /dev/null
+for k in 1 2 3; do adb shell input swipe 600 600 600 2000 150; sleep 1; adb shell input swipe 600 2000 600 600 150; sleep 1; done
+adb shell dumpsys gfxinfo $P | grep -E "Total frames|Janky|percentile"
+me DOWN 600 1900; me MOVE 600 1800; me MOVE 600 1600; me MOVE 600 1450; me MOVE 600 1440; me UP 600 1440; shot 10-recherche-ouverte 2
+adb shell input keyevent KEYCODE_HOME; shot 11-accueil-en-haut 2
+adb shell input swipe 850 1300 850 1300 900; sleep 2
+adb shell input swipe 500 1900 500 700 250; sleep 1; adb shell input swipe 500 1900 500 900 400; shot 12-volet-geste 2
 echo "--- crash"; adb logcat -d -b crash | tail -60

@@ -18,6 +18,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
+import dev.victorialauncher.ui.theme.launcherTextShadow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -256,11 +262,20 @@ fun EdgeScrubber(
                         // Position only — the glyph is never scaled.
                         translationX = if (side == EdgeSide.LEFT) outward else -outward
                         translationY = shiftPx()
-                        alpha = 0.55f + 0.45f * gain
+                        alpha = 0.85f + 0.15f * gain
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text = c.toString(), fontSize = 13.sp, color = color)
+                if (c == FOLDERS_LETTER) {
+                    Icon(Icons.Filled.Folder, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+                } else {
+                    Text(
+                        text = c.toString(),
+                        fontSize = 14.sp,
+                        color = color,
+                        style = LocalTextStyle.current.copy(shadow = launcherTextShadow(true, color)),
+                    )
+                }
             }
         }
     }
