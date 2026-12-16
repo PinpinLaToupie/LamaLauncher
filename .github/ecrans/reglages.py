@@ -36,7 +36,7 @@ names = ("Banque Bouffe Code Crypto Film Google IA Jeux Maison Microsoft Musique
 folders = [{"id": f"t{i}", "name": n, "apps": [apps[(i + k) % len(apps)] for k in range(3 + i % 7)]}
            for i, n in enumerate(names)]
 prefs = {
-    "folders": json.dumps(folders), "favorites": "\n".join(apps[:9]), "favorites_ever_set": True,
+    "folders_json": json.dumps(folders), "favorites_order": "\n".join(apps[:9]), "favorites_ever_set": True,
     "welcome_seen": True, "layout_defaults_version": 1, "icon_size_dp": 48, "label_size_sp": 18,
     "edge_side": "RIGHT", "az_strip_visibility": "ALWAYS", "always_show_az": True,
     "az_band_top_fraction": 0.43, "az_band_height_fraction": 0.51, "scrub_style": "RIPPLE",
