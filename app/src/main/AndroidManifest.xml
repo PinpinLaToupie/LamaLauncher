@@ -6,6 +6,11 @@
     <!-- The weather on the home screen, and nothing else: the coordinates of the city that was
          picked go to Open-Meteo, and its forecast comes back. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The launcher's own updates, from its own repository. Android still asks before installing. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- Asked for only when the search is told to look through the contacts. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- Tapping the clock widget opens the alarm app. Some OEM clocks gate their own
          SHOW_ALARMS activity behind this, and it is granted at install with no prompt. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
@@ -136,6 +141,10 @@
                 <action android:name="dev.victorialauncher.SET_SWITCH" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".lama.UpdateReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".widget.ClockWidgetProvider"

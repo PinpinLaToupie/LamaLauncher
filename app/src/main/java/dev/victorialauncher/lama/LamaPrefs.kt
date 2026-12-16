@@ -42,6 +42,12 @@ data class LamaPrefs(
     val fullScreenList: Boolean = true,
     val searchPull: SearchPull = SearchPull.NORMAL,
     val themeMode: ThemeMode = ThemeMode.SYSTEME,
+    val habitMode: HabitMode = HabitMode.RANGEE,
+    val updatesOn: Boolean = true,
+    val agendaOn: Boolean = true,
+    val contactsOn: Boolean = true,
+    val swipes: String = "",
+    val themes: String = "",
     val accent: Int = AUTO_COLOR,
     val clockMain: Int = AUTO_COLOR,
     val clockAccent: Int = AUTO_COLOR,
@@ -75,6 +81,12 @@ data class LamaPrefs(
         to[FULL_SCREEN_LIST] = fullScreenList
         to[SEARCH_PULL] = searchPull.name
         to[THEME_MODE] = themeMode.name
+        to[HABIT_MODE] = habitMode.name
+        to[UPDATES_ON] = updatesOn
+        to[AGENDA_ON] = agendaOn
+        to[CONTACTS_ON] = contactsOn
+        to[SWIPES] = swipes
+        to[THEMES] = themes
         to[ACCENT] = accent
         to[CLOCK_MAIN] = clockMain
         to[CLOCK_ACCENT] = clockAccent
@@ -107,6 +119,12 @@ data class LamaPrefs(
         private val FULL_SCREEN_LIST = booleanPreferencesKey("lama_full_screen_list")
         private val SEARCH_PULL = stringPreferencesKey("lama_search_pull")
         private val THEME_MODE = stringPreferencesKey("lama_theme_mode")
+        private val HABIT_MODE = stringPreferencesKey("lama_habit_mode")
+        private val UPDATES_ON = booleanPreferencesKey("lama_updates_on")
+        private val AGENDA_ON = booleanPreferencesKey("lama_agenda_on")
+        private val CONTACTS_ON = booleanPreferencesKey("lama_contacts_on")
+        private val SWIPES = stringPreferencesKey("lama_swipes")
+        private val THEMES = stringPreferencesKey("lama_themes")
         private val ACCENT = intPreferencesKey("lama_accent")
         private val CLOCK_MAIN = intPreferencesKey("lama_clock_main")
         private val CLOCK_ACCENT = intPreferencesKey("lama_clock_accent")
@@ -136,6 +154,12 @@ data class LamaPrefs(
                 weatherApp = from[WEATHER_APP] ?: base.weatherApp,
                 folderGrid = from[FOLDER_GRID] ?: base.folderGrid,
                 fullScreenList = from[FULL_SCREEN_LIST] ?: base.fullScreenList,
+                habitMode = HabitMode.entries.firstOrNull { it.name == from[HABIT_MODE] } ?: base.habitMode,
+                updatesOn = from[UPDATES_ON] ?: base.updatesOn,
+                agendaOn = from[AGENDA_ON] ?: base.agendaOn,
+                contactsOn = from[CONTACTS_ON] ?: base.contactsOn,
+                swipes = from[SWIPES] ?: base.swipes,
+                themes = from[THEMES] ?: base.themes,
                 themeMode = ThemeMode.entries.firstOrNull { it.name == from[THEME_MODE] } ?: base.themeMode,
                 accent = from[ACCENT] ?: base.accent,
                 clockMain = from[CLOCK_MAIN] ?: base.clockMain,

@@ -28,16 +28,27 @@ adb shell input keyevent KEYCODE_HOME
 shot 01-accueil 12
 X=960;  T=1006; B=2200          # the strip: 43 % to 94 % of 2340
 lp() { swipe $1 $2 $1 $2 900; sleep 2; }
-for k in 1 2 3 4 5 6; do swipe 600 2000 600 500 110; sleep 1; done; shot 01b-dernieres-applis 1; adb shell input keyevent KEYCODE_HOME; sleep 2
-Y() { adb exec-out uiautomator dump /dev/tty | grep -oi "text=\"$1\"[^>]*bounds=\"[^\"]*\"" | head -1 | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/'; }
+adb shell pm grant $P android.permission.READ_CALENDAR; adb shell pm grant $P android.permission.READ_CONTACTS
+lp() { swipe $1 $2 $1 $2 900; sleep 2; }
+Y() { adb exec-out uiautomator dump /dev/tty < /dev/null | grep -oi "text=\"$1\"[^>]*bounds=\"[^\"]*\"" | head -1 | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/'; }
 go() { set -- $(Y "$1"); [ -n "$4" ] && adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 3; }
-backup() { lp 850 1300; swipe 500 1900 500 700 250; sleep 1; for k in 1 2 3; do swipe 500 1900 500 700 200; sleep 1; done; go Sauvegarde; }
-backup; shot 02-sauvegarde 1
-go "Exporter les paramètres"; shot 03-export 3
-adb exec-out uiautomator dump /dev/tty | grep -o 'text="[^"]\+"' | sort -u | tr '\n' ' '; echo
-go "Enregistrer"; go "Save"; shot 04-enregistre 2
-F=$(adb shell 'find /sdcard/ -name "LamaLauncher-sauvegarde*" 2>/dev/null' < /dev/null | head -1 | tr -d '\r'); echo "FICHIER [$F]"
-[ -n "$F" ] && { adb exec-out cat "$F" < /dev/null > /tmp/s.json; python3 -c 'import json; d=json.load(open("/tmp/s.json")); print("SAUVEGARDE VALIDE", d["app"], len(d["values"]))'; }
-adb shell pm clear $P; adb shell input keyevent KEYCODE_HOME; sleep 6; shot 05-remise-a-zero 1
-adb shell input keyevent KEYCODE_BACK; sleep 2; go Rechercher; shot 06-recherche-sans-reglage 3
+adb shell content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:
+adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:1 --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:Camille
+adb shell content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:1 --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:0600000000
+for k in 1 2 3 4 5 6; do swipe 600 2000 600 500 110; sleep .3; done; shot 02-dernieres-applis 2
+go Rechercher; adb shell input text 45*1,2; shot 03-calcul 2
+for k in 1 2 3 4 5 6; do adb shell input keyevent KEYCODE_DEL; done; adb shell input text cam; shot 04-contact 2
+for k in 1 2 3; do adb shell input keyevent KEYCODE_DEL; done; adb shell input text blue; shot 05-reglage 2
+for k in 1 2 3 4; do adb shell input keyevent KEYCODE_DEL; done; adb shell input text ban; shot 06-dossier 2
+adb shell input keyevent KEYCODE_HOME; sleep 2
+lp 300 900; shot 07-menu 1; go "Glisser à droite pour..."; shot 08-geste 1
+adb shell input keyevent KEYCODE_BACK; sleep 1
+lp 850 1500; shot 09-volet 1; swipe 500 1900 500 700 250; sleep 2; shot 10-volet 1
+go Thèmes; shot 11-themes 1; go Crépuscule; shot 12-crepuscule 2
+adb shell input keyevent KEYCODE_BACK; sleep 1
+for k in 1 2 3 4; do swipe 500 1900 500 700 200; sleep 1; done; shot 13-volet-bas 1
+go "Mises à jour"; go "Vérifier maintenant"; shot 14-mises-a-jour 3
+adb shell input keyevent KEYCODE_BACK; sleep 1; for k in 1 2 3 4; do swipe 500 1900 500 700 200; sleep 1; done; go Sauvegarde; shot 15-sauvegarde 1
+adb shell input keyevent KEYCODE_HOME; shot 16-accueil 2
+adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$P; shot 17-logo 3
 echo "--- crash"; adb logcat -d -b crash | tail -60

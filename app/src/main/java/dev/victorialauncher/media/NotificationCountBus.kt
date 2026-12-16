@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.media
 
+import dev.victorialauncher.lama.QuickReply
 import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.content.Context
@@ -19,6 +20,8 @@ data class NotificationLine(
     val conversation: String? = null,
     /** When it was posted, to put several apps' lines in one order. */
     val postTime: Long = 0L,
+    /** Set when the notification can be answered from where it stands. */
+    val reply: QuickReply? = null,
 )
 
 /** A conversation's shortcut as the bus keys it, the same for a notification and a pinned chat. */

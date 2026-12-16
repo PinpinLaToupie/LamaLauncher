@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.victorialauncher
+
+import dev.victorialauncher.lama.BUILT_IN_THEMES
+import dev.victorialauncher.lama.Habits
+import dev.victorialauncher.lama.SwipeTarget
+import dev.victorialauncher.lama.calculate
+import dev.victorialauncher.lama.countdown
+import dev.victorialauncher.lama.parseRelease
+import dev.victorialauncher.lama.settingsFor
+import dev.victorialauncher.lama.swipesFromJson
+import dev.victorialauncher.lama.swipesToJson
+import dev.victorialauncher.lama.themesFromJson
+import dev.victorialauncher.lama.themesToJson
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Date
+
+class LamaTest {
+    @Test
+    fun sums() {
+        assertEquals("54", calculate("45*1,2"))
+        assertEquals("54", calculate("45 x 1.2 ="))
+        assertEquals("7", calculate("1+2*3"))
+        assertEquals("9", calculate("(1+2)*3"))
+        assertEquals("64", calculate("80-20%"))
+        assertEquals("16", calculate("80*20%"))
+        assertEquals("0,3", calculate("0,1+0,2"))
+        assertEquals("0,33333333", calculate("1/3"))
+        assertEquals("-4", calculate("-2^2"))
+        assertEquals("-6", calculate("3*-2"))
+    }
+
+    @Test
+    fun notSums() {
+        listOf("3", "-3", "waze", "3d", "1/0", "2+", "(", "+", "2048", "x", "9^9^9^9", "1.2.3+1", "06-12a").forEach {
+            assertNull(it, calculate(it))
+        }
+    }
+
+    @Test
+    fun releases() {
+        val json = """{"tag_name":"lama-190","name":"lama12","body":"x","assets":[
+            {"name":"LamaLauncher-leger.apk","browser_download_url":"https://e/l","size":5},
+            {"name":"LamaLauncher-complet.apk","browser_download_url":"https://e/c","size":6}]}"""
+        assertEquals("https://e/c", parseRelease(json, 189, "complet")!!.apk)
+        assertNull(parseRelease(json, 190, "leger"))
+        assertNull(parseRelease(json, 189, "autre"))
+        assertNull(parseRelease(json.replace("lama-190", "v0.99.3"), 1, "leger"))
+    }
+
+    @Test
+    fun habitsNeedRepeating() {
+        val at = Date()
+        var raw = Habits.record(null, "a", at)
+        assertTrue(Habits.usual(Habits.parse(raw), at).isEmpty())
+        raw = Habits.record(raw, "a", at)
+        repeat(3) { raw = Habits.record(raw, "b", at) }
+        assertEquals(listOf("b", "a"), Habits.usual(Habits.parse(raw), at))
+        repeat(200) { raw = Habits.record(raw, "b", at) }
+        assertEquals("b", Habits.usual(Habits.parse(raw), at).first())
+        assertTrue(Habits.parse("pas du json").isEmpty())
+    }
+
+    @Test
+    fun countdowns() {
+        val m = 60_000L
+        assertEquals("dans 25 min", countdown(25 * m, 60 * m, 0))
+        assertEquals("dans 3 h", countdown(180 * m, 200 * m, 0))
+        assertNull(countdown(20 * 60 * m, 21 * 60 * m, 0))
+        assertEquals("en cours", countdown(0, m, 1))
+    }
+
+    @Test
+    fun phoneSettings() {
+        assertEquals("Bluetooth", settingsFor("blue").first().title)
+        assertEquals("Batterie", settingsFor("autonomie").first().title)
+        assertTrue(settingsFor("wi").isEmpty())
+    }
+
+    @Test
+    fun themesAndSwipesSurviveStorage() {
+        assertEquals(BUILT_IN_THEMES, themesFromJson(themesToJson(BUILT_IN_THEMES)))
+        assertTrue(themesFromJson("").isEmpty())
+        val swipes = mapOf("a/b" to SwipeTarget("Maison", shortcut = "home"), "c/d" to SwipeTarget("Waze", app = "w"))
+        assertEquals(swipes, swipesFromJson(swipesToJson(swipes)))
+    }
+}

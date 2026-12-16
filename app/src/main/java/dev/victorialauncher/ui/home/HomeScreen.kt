@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.ui.home
 
+import androidx.compose.material.icons.filled.Swipe
+import dev.victorialauncher.lama.swipeToOpen
+import dev.victorialauncher.lama.SwipeTarget
+import dev.victorialauncher.lama.ReplySheet
+import androidx.compose.material.icons.automirrored.filled.Reply
 import dev.victorialauncher.ui.common.topBarInsets
 import android.os.SystemClock
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -371,6 +376,10 @@ fun HomeScreen(
     header: @Composable () -> Unit,
     /** The last apps opened, after everything else. */
     recents: @Composable () -> Unit,
+    /** What sliding each favorite to the right opens, by the app's key. */
+    swipes: Map<String, SwipeTarget>,
+    onSwipeFavorite: (AppInfo) -> Unit,
+    onEditSwipe: (AppInfo) -> Unit,
     /** The app a button in the bottom corner opens, or null when there is no button. */
     cornerButtonApp: AppInfo?,
     onOpenCornerApp: (AppInfo) -> Unit,
@@ -1408,6 +1417,9 @@ fun HomeScreen(
                             onKeep = onKeepFavorite?.takeIf { item.app.key !in keptFavorites }
                                 ?.let { keep -> { menuForKey = null; keep(item.app) } },
                             onEditIconName = { menuForKey = null; renameDialogFor = item.app },
+                            swipe = swipes[item.app.key],
+                            onSwipe = { onSwipeFavorite(item.app) },
+                            onEditSwipe = { menuForKey = null; onEditSwipe(item.app) },
                             onOpenSettings = { menuForKey = null; onOpenSettings() },
                             onShowOnlyWhen = onShowOnlyWhen?.let { show ->
                                 { menuForKey = null; show(FavoriteEntry.App(item.app)) }
@@ -1605,6 +1617,9 @@ private fun FavoriteRow(
     onOpenSettings: () -> Unit,
     onKeep: (() -> Unit)? = null,
     onShowOnlyWhen: (() -> Unit)? = null,
+    swipe: SwipeTarget? = null,
+    onSwipe: () -> Unit = {},
+    onEditSwipe: () -> Unit = {},
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -1630,7 +1645,8 @@ private fun FavoriteRow(
                     } else {
                         Modifier
                             .recordTouchPosition(touchPosition)
-                            .swipeForShortcuts(shortcutSwipe, app.kind == EntryKind.APP) {
+                            .swipeToOpen(swipe != null, onSwipe)
+                            .swipeForShortcuts(shortcutSwipe, swipe == null && app.kind == EntryKind.APP) {
                                 shortcutMenu = true
                             }
                             .combinedClickable(
@@ -1745,6 +1761,13 @@ private fun FavoriteRow(
                 onClick = onRemove,
             )
             MenuGap()
+            if (app.kind == EntryKind.APP) {
+                MenuRow(
+                    text = { Text(if (swipe == null) "Glisser à droite pour..." else "Glisser à droite : ${swipe.label}") },
+                    leadingIcon = { Icon(Icons.Filled.Swipe, contentDescription = null) },
+                    onClick = onEditSwipe,
+                )
+            }
             MenuRow(
                 text = { Text(stringResource(R.string.action_edit_icon_and_name)) },
                 leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
@@ -2483,40 +2506,58 @@ private fun NotificationLines(
 ) {
     val context = LocalContext.current
     val sizeSp = LocalIconConfig.current.notificationTextSp
+    // Held outside the lines: the one being answered can be read elsewhere, and go, mid-sentence.
+    var answering by remember { mutableStateOf<NotificationLine?>(null) }
+    answering?.let { line -> line.reply?.let { ReplySheet(line.text, it) { answering = null } } }
     lines.forEach { line ->
         key(line.key) {
             val offset = remember { Animatable(0f) }
             val scope = rememberCoroutineScope()
             var width by remember { mutableStateOf(1) }
-            Text(
-                line.text,
-                color = contentColor.copy(alpha = 0.6f * (1f - (abs(offset.value) / width).coerceIn(0f, 1f))),
-                fontSize = sizeSp.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = alignment.textAlign(),
-                modifier = Modifier
-                    .onSizeChanged { width = it.width.coerceAtLeast(1) }
-                    .graphicsLayer { translationX = offset.value }
-                    .then(
-                        if (!interactive) Modifier else Modifier
-                            .clickable { if (!NotificationCountBus.open(context, line)) onFallback() }
-                            .draggable(
-                                orientation = Orientation.Horizontal,
-                                state = rememberDraggableState { delta ->
-                                    scope.launch { offset.snapTo(offset.value + delta) }
-                                },
-                                onDragStopped = {
-                                    if (abs(offset.value) > width / 3f) {
-                                        offset.animateTo(if (offset.value > 0) width.toFloat() else -width.toFloat())
-                                        NotificationCountBus.dismiss(line.key)
-                                    } else {
-                                        offset.animateTo(0f)
-                                    }
-                                },
-                            )
-                    ),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    line.text,
+                    color = contentColor.copy(alpha = 0.6f * (1f - (abs(offset.value) / width).coerceIn(0f, 1f))),
+                    fontSize = sizeSp.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = alignment.textAlign(),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .onSizeChanged { width = it.width.coerceAtLeast(1) }
+                        .graphicsLayer { translationX = offset.value }
+                        .then(
+                            if (!interactive) Modifier else Modifier
+                                .clickable { if (!NotificationCountBus.open(context, line)) onFallback() }
+                                .draggable(
+                                    orientation = Orientation.Horizontal,
+                                    state = rememberDraggableState { delta ->
+                                        scope.launch { offset.snapTo(offset.value + delta) }
+                                    },
+                                    onDragStopped = {
+                                        if (abs(offset.value) > width / 3f) {
+                                            offset.animateTo(if (offset.value > 0) width.toFloat() else -width.toFloat())
+                                            NotificationCountBus.dismiss(line.key)
+                                        } else {
+                                            offset.animateTo(0f)
+                                        }
+                                    },
+                                )
+                        ),
+                )
+                if (interactive && line.reply != null) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.Reply,
+                        contentDescription = "Répondre",
+                        tint = contentColor,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable { answering = line }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .size(18.dp),
+                    )
+                }
+            }
         }
     }
 }

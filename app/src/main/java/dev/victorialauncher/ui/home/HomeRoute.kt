@@ -1,6 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.ui.home
 
+import dev.victorialauncher.lama.swipesToJson
+import dev.victorialauncher.lama.swipesFromJson
+import dev.victorialauncher.lama.rememberNow
+import dev.victorialauncher.lama.Updater
+import dev.victorialauncher.lama.SwipeSheet
+import dev.victorialauncher.lama.LamaTheme
+import dev.victorialauncher.lama.HomeExtras
+import dev.victorialauncher.lama.Habits
+import dev.victorialauncher.lama.HabitMode
+import dev.victorialauncher.lama.AutoBackup
+import dev.victorialauncher.ui.common.clearIconCache
+import dev.victorialauncher.ui.common.LocalIconConfig
+import dev.victorialauncher.data.AppFont
+import androidx.compose.foundation.layout.Column
+import kotlinx.coroutines.flow.first
+import java.util.Date
 import android.app.SearchManager
 import android.content.Intent
 import android.graphics.Rect
@@ -356,6 +372,25 @@ fun HomeRoute(
         (listModel.letters.size * (if (settings.iconColors != null) MIN_COLOR_STEP_HEIGHT else MIN_LETTER_HEIGHT).toPx())
     }
     var homeEditMode by remember { mutableStateOf(false) }
+    val habits by app.prefs.habits.collectAsState(initial = emptyMap())
+    val slot = Habits.slot(rememberNow())
+    // Settled once per part of the day: worked out again at each launch, the icons would change
+    // places under a thumb that has only just learned where they are.
+    val usualKeys = remember(slot, habits.isNotEmpty()) { Habits.usual(habits, Date()) }
+    val usual = remember(usualKeys, appsByKey, hiddenApps) {
+        usualKeys.filter { it !in hiddenApps }.mapNotNull { appsByKey[it] }
+    }
+    val swipes = remember(lama.swipes) { swipesFromJson(lama.swipes) }
+    var swipeFor by remember { mutableStateOf<AppInfo?>(null) }
+    val textFont by app.prefs.font.collectAsState(initial = AppFont.SYSTEM)
+    val iconLook = LocalIconConfig.current
+    LaunchedEffect(contextPermissionTick) {
+        val stored = app.prefs.lama.first()
+        if (stored.updatesOn) Updater.check(context.applicationContext)
+        if (AutoBackup.isDue(context)) {
+            AutoBackup.run(context.applicationContext) { app.prefs.exportJson(stripOtherProfiles = true).json }
+        }
+    }
     /** The page of the settings sheet that is up, or null while it is down. */
     var sheet by remember { mutableStateOf<SheetPage?>(null) }
     var folderPickerFor by remember { mutableStateOf<AppInfo?>(null) }
@@ -761,6 +796,15 @@ fun HomeRoute(
                 // will sit on, not against the chrome it happens to overlap.
                 .graphicsLayer { alpha = homeContentAlpha },
         ) {
+            // The three apps usual at this hour come first; the rest keep the order they were given.
+            val arranged = remember(favorites, usualKeys, lama.habitMode, homeEditMode) {
+                if (lama.habitMode != HabitMode.EN_TETE || homeEditMode) {
+                    favorites
+                } else {
+                    val first = usualKeys.take(3)
+                    favorites.sortedBy { entry -> first.indexOf(entry.token).let { if (it < 0) first.size else it } }
+                }
+            }
             HomeScreen(
                 stripInsetSide = if (!stripAlwaysVisible) null else settings.edgeSide,
                 edgeZoneSide = settings.edgeSide,
@@ -799,11 +843,11 @@ fun HomeRoute(
                 shortcutSwipe = settings.shortcutSwipe,
                 // Edit layout shows every favorite, so one waiting on its network can still be moved.
                 favorites = if (homeEditMode || contextRules.isEmpty()) {
-                    favorites
+                    arranged
                 } else {
                     // Switches left on stop counting the moment other apps are no longer allowed to flip them.
                     val state = contextState.copy(switches = if (switchesEnabled) switchesOn else emptySet())
-                    favorites.filter { entry -> contextRules[entry.token]?.any { it.holds(state) } ?: true }
+                    arranged.filter { entry -> contextRules[entry.token]?.any { it.holds(state) } ?: true }
                 },
                 onShowOnlyWhen = { contextRuleFor = it },
                 nameOverrides = nameOverrides,
@@ -940,6 +984,19 @@ fun HomeRoute(
                         )
                     }
                 },
+                swipes = swipes,
+                onSwipeFavorite = { row ->
+                    val target = swipes[row.key]
+                    val opened = when {
+                        target == null -> true
+                        target.app.isNotEmpty() -> appsByKey[target.app]?.let { launchEntry(it) } ?: false
+                        else -> app.appRepository.appShortcuts(row).firstOrNull { it.id == target.shortcut }
+                            ?.let { app.appRepository.startAppShortcut(it) } ?: false
+                    }
+                    // The app took its shortcut back: say so, and leave the way in to change it.
+                    if (!opened) Toast.makeText(context, "Ce raccourci n'existe plus", Toast.LENGTH_SHORT).show()
+                },
+                onEditSwipe = { swipeFor = it },
                 searchPull = lama.searchPull,
                 searchButton = lama.searchButton,
                 onPullSearch = {
@@ -997,6 +1054,7 @@ fun HomeRoute(
                 onOpenSettings = { onNavigate("settings") },
                 onOpenSheet = { sheet = SheetPage.ROOT },
                 header = {
+                    Column {
                     HomeHeader(
                         prefs = lama,
                         apps = appsByKey,
@@ -1007,6 +1065,17 @@ fun HomeRoute(
                         onLocated = { place -> scope.launch { app.prefs.updateLama { it.at(place) } } },
                         modifier = Modifier.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility),
                     )
+                    HomeExtras(
+                        prefs = lama,
+                        usual = usual,
+                        displayName = { nameOverrides[it.key] ?: it.label },
+                        iconSizeDp = settings.iconSizeDp,
+                        contentColor = settings.contentColor,
+                        alignment = settings.alignment,
+                        onLaunch = { launchEntry(it) },
+                        onOpenSheet = { sheet = it },
+                    )
+                    }
                 },
             )
         }
@@ -1141,6 +1210,7 @@ fun HomeRoute(
                 searchAtBottom = settings.appListSearchBottom,
                 sectionTopPercent = settings.sectionTopPercent,
                 fillScreen = lama.fullScreenList,
+                searchContacts = lama.contactsOn,
                 listState = appListState,
                 // Distance still to travel, which is exactly what the collapse transform
                 // takes: the list arrives scaled down and faded, and grows into place.
@@ -1180,8 +1250,43 @@ fun HomeRoute(
             )
         }
 
+        swipeFor?.let { target ->
+            SwipeSheet(
+                app = target,
+                current = swipes[target.key],
+                apps = appsByKey,
+                displayName = { nameOverrides[it.key] ?: it.label },
+                onPick = { picked ->
+                    swipeFor = null
+                    scope.launch {
+                        app.prefs.updateLama { stored ->
+                            val all = swipesFromJson(stored.swipes)
+                            stored.copy(swipes = swipesToJson(if (picked == null) all - target.key else all + (target.key to picked)))
+                        }
+                    }
+                },
+                onDismiss = { swipeFor = null },
+            )
+        }
+
         sheet?.let { page ->
             LamaSheet(
+                theme = LamaTheme.of("", lama, iconLook.shape, iconLook.themed, textFont),
+                onApplyTheme = { theme ->
+                    scope.launch {
+                        app.prefs.updateLama { theme.applyTo(it) }
+                        app.prefs.setIconShape(theme.iconShape)
+                        app.prefs.setThemedIcons(theme.themedIcons)
+                        // A typeface of your own is not a look's to throw away.
+                        if (textFont != AppFont.CUSTOM) app.prefs.setFont(theme.text)
+                        clearIconCache()
+                    }
+                },
+                previews = iconLook.notificationPreviews,
+                onSetPreviews = { scope.launch { app.prefs.setNotificationPreviews(it) } },
+                onBackupNow = {
+                    AutoBackup.run(context.applicationContext) { app.prefs.exportJson(stripOtherProfiles = true).json }
+                },
                 start = page,
                 prefs = lama,
                 onSetPrefs = { change -> scope.launch { app.prefs.updateLama(change) } },

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.ui.applist
 
+import dev.victorialauncher.lama.plain
+import dev.victorialauncher.lama.copySum
+import dev.victorialauncher.lama.SumResult
+import dev.victorialauncher.lama.SmartResults
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -313,6 +317,8 @@ fun AppListScreen(
     sectionTopPercent: Int,
     /** Whether a letter takes as much of the screen as its apps need instead of one fixed line. */
     fillScreen: Boolean,
+    /** Whether a search also looks through the contacts. */
+    searchContacts: Boolean,
     query: String,
     onQueryChange: (String) -> Unit,
     alignment: HomeAlignment,
@@ -375,6 +381,21 @@ fun AppListScreen(
                     minOf(searchRank(displayName(it), it.componentName.packageName, term), byNickname)
                 }
         }
+    }
+    // From the whole list and not from the matches, which hold apps alone.
+    val allFolders = remember(model) {
+        model.rows.flatMap { row ->
+            when (row) {
+                is AppListRow.FolderLine -> row.folders
+                is AppListRow.FolderRow -> listOf(row)
+                else -> emptyList()
+            }
+        }
+    }
+    val foundFolders = remember(allFolders, query, searching) {
+        val term = plain(query.trim())
+        if (!searching || term.isEmpty()) emptyList()
+        else allFolders.filter { row -> plain(row.folder.name).split(' ').any { it.startsWith(term) } }.take(FOLDER_COLUMNS)
     }
     // Animated rather than switched, so an end does not snap from crisp to faded the moment
     // the first pixel scrolls past it.
@@ -1263,10 +1284,13 @@ fun AppListScreen(
                 // height once, behind the rising keyboard, not again on each of its frames.
                 .windowInsetsPadding(WindowInsets.imeAnimationTarget)
         ) {
+        val context = LocalContext.current
         val onSearchGo: () -> Unit = {
             val first = displayModel.rows.filterIsInstance<AppListRow.Entry>().firstOrNull()
             when {
                 first != null -> onLaunch(first.app)
+                copySum(context, query) -> Unit
+                foundFolders.isNotEmpty() -> openFolderId = foundFolders.first().folder.id
                 webSearchFallback && displayModel.rows.isEmpty() && query.isNotBlank() ->
                     onWebSearch(query.trim())
             }
@@ -1364,6 +1388,7 @@ fun AppListScreen(
                 )
             },
         ) {
+            if (searching) item(key = "sum") { SumResult(query, contentColor) }
             if (searching && webSearchFallback && displayModel.rows.isEmpty()) {
                 item(key = "websearch") {
                     val term = query.trim()
@@ -1493,10 +1518,25 @@ fun AppListScreen(
                 }
             }
 
+            if (foundFolders.isNotEmpty()) item(key = "foundfolders") {
+                FolderGridRow(
+                    folders = foundFolders.map { it.folder to it.members },
+                    contentColor = contentColor,
+                    iconSizeDp = iconSizeDp,
+                    hoveredId = { null },
+                    onOpen = { openFolderId = it.id },
+                    onEdit = onEditFolder,
+                    onManage = onManageFolder,
+                )
+            }
+            if (searching) item(key = "smart") {
+                SmartResults(query, searchContacts, contentColor, onDismiss)
+            }
+
             // Settings shortcut, pinned after Z. Optional: it is the one row in a list of
             // apps that is not an app, and someone who knows the long press is there has no
             // use for it.
-            if (showSettingsRow) item(key = "settings", contentType = "settings") {
+            if (showSettingsRow && !searching) item(key = "settings", contentType = "settings") {
                 // Set apart from the apps above it: it is the one row here that is not one.
                 Spacer(Modifier.height(SETTINGS_ROW_GAP))
                 Row(
@@ -1580,9 +1620,8 @@ fun AppListScreen(
         }
 
         openFolderId?.let { id ->
-            val row = remember(displayModel, id) {
-                displayModel.rows.filterIsInstance<AppListRow.FolderLine>()
-                    .firstNotNullOfOrNull { line -> line.folders.firstOrNull { it.folder.id == id } }
+            val row = remember(allFolders, id) {
+                allFolders.firstOrNull { it.folder.id == id }
             }
             if (row == null) {
                 // Emptied or deleted while it was open.

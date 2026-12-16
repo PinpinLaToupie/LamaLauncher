@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.data
 
+import java.util.Date
+import dev.victorialauncher.lama.Habits
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -233,6 +235,7 @@ class Prefs(private val context: Context) {
         val SORT_BY_ICON_COLOR = booleanPreferencesKey("sort_by_icon_color")
         val LAUNCH_COUNTS = stringPreferencesKey(PREF_LAUNCH_COUNTS)
         val RECENT_APPS = stringPreferencesKey("lama_recent_apps")
+        val HABITS = stringPreferencesKey("lama_habits_json")
         val EDGE_ZONE_WIDTH_DP = intPreferencesKey("edge_zone_width_dp")
         val EDGE_ZONE_INSET_DP = intPreferencesKey("edge_zone_inset_dp")
         val EDGE_ZONE_INSET_AUTO = booleanPreferencesKey("edge_zone_inset_auto")
@@ -884,6 +887,10 @@ class Prefs(private val context: Context) {
     /** How far down the screen a scrubbed letter is parked, as a percentage of the viewport. */
     private fun readRecentApps(pref: Preferences): List<String> =
         pref[Keys.RECENT_APPS]?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
+
+    /** What is opened at which time of day; see [Habits]. */
+    val habits: Flow<Map<String, Map<String, Int>>> =
+        data.map { it[Keys.HABITS] }.distinctUntilChanged().map { Habits.parse(it) }
 
     /** The apps opened from here, newest first. */
     val recentApps: Flow<List<String>> = data.map { readRecentApps(it) }.distinctUntilChanged()
@@ -1704,6 +1711,7 @@ class Prefs(private val context: Context) {
             // Only the main profile's: what is opened in a private space is nobody's business here.
             if (!componentKey.contains(EntryKeys.USER_SUFFIX)) {
                 pref[Keys.RECENT_APPS] = withRecent(readRecentApps(pref), componentKey).joinToString("\n")
+                pref[Keys.HABITS] = Habits.record(pref[Keys.HABITS], componentKey, Date())
             }
         }
     }

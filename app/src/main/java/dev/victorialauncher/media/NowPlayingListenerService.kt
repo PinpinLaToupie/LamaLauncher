@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.media
 
+import dev.victorialauncher.lama.QuickReply
 import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
@@ -135,6 +136,7 @@ class NowPlayingListenerService : NotificationListenerService() {
                         autoCancel = sbn.notification.flags and Notification.FLAG_AUTO_CANCEL != 0,
                         conversation = conversationOf(sbn),
                         postTime = sbn.postTime,
+                        reply = replyOf(sbn.notification),
                     )
                 }
             }
@@ -151,6 +153,14 @@ class NowPlayingListenerService : NotificationListenerService() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
         val id = sbn.notification?.shortcutId ?: return null
         return conversationKey(sbn.packageName, id)
+    }
+
+    /** The action that takes a typed answer, if there is one. */
+    private fun replyOf(notification: Notification): QuickReply? {
+        val action = notification.actions?.firstOrNull { a -> a.remoteInputs?.any { it.allowFreeFormInput } == true }
+            ?: return null
+        val inputs = action.remoteInputs
+        return QuickReply(action.actionIntent ?: return null, inputs, inputs.first { it.allowFreeFormInput }.resultKey)
     }
 
     /** "Title: text" on one line, or whichever of the two the notification has. */

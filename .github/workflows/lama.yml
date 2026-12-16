@@ -34,6 +34,16 @@ jobs:
             -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
             -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 
+      # Once, to keep a copy of the signing key somewhere it cannot expire. What is printed can
+      # only be read with a private key that is not in this repository.
+      - name: Print the signing key, encrypted
+        run: |
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep SHA256
+          openssl rand -hex 32 > pass
+          openssl enc -aes-256-cbc -pbkdf2 -in ~/.android/debug.keystore -pass file:pass | base64 -w0 | sed 's/^/CLE1 /'; echo
+          openssl pkeyutl -encrypt -pubin -inkey .github/cle-publique.pem -pkeyopt rsa_padding_mode:oaep -in pass | base64 -w0 | sed 's/^/CLE2 /'; echo
+          rm pass
+
       - name: Unit tests
         run: ./gradlew testLegerDebugUnitTest
 

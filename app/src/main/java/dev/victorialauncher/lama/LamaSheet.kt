@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.lama
 
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Contacts
+import androidx.compose.material.icons.filled.AutoAwesome
+import dev.victorialauncher.BuildConfig
 import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.Intent
@@ -112,6 +117,9 @@ enum class SheetPage(val title: String, val parent: SheetPage?) {
     COLORS("Couleurs", ROOT),
     SECOND("Deuxième ville", ROOT),
     WIDGETS("Widgets", ROOT),
+    THEMES("Thèmes", ROOT),
+    UPDATES("Mises à jour", ROOT),
+    BACKUP("Sauvegarde", ROOT),
     CLOCK("Horloge", ROOT),
     WEATHER("Météo", ROOT),
     WEATHER_APP("Appli météo", WEATHER),
@@ -138,6 +146,12 @@ fun LamaSheet(
     onSetPrefs: ((LamaPrefs) -> LamaPrefs) -> Unit,
     widgetIds: List<Int>,
     onRemoveWidget: (Int) -> Unit,
+    /** The look in use, to show which theme it is and to save it as one. */
+    theme: LamaTheme,
+    onApplyTheme: (LamaTheme) -> Unit,
+    previews: Boolean,
+    onSetPreviews: (Boolean) -> Unit,
+    onBackupNow: suspend () -> Boolean,
     look: LookValues,
     onSetIconSize: (Int) -> Unit,
     onSetLabelSize: (Int) -> Unit,
@@ -182,7 +196,7 @@ fun LamaSheet(
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
         containerColor = MaterialTheme.colorScheme.surface,
         // Light, so what the sliders change can be seen changing above the sheet.
-        scrimColor = Color.Black.copy(alpha = if (page == SheetPage.LOOK || page == SheetPage.CLOCK || page == SheetPage.SECOND || page == SheetPage.COLORS) 0f else 0.3f),
+        scrimColor = Color.Black.copy(alpha = if (page == SheetPage.LOOK || page == SheetPage.CLOCK || page == SheetPage.SECOND || page == SheetPage.COLORS || page == SheetPage.THEMES) 0f else 0.3f),
     ) {
         // Back climbs out of a page first, and only then closes the sheet.
         BackHandler { page.parent?.let { page = it } ?: leave {} }
@@ -216,9 +230,16 @@ fun LamaSheet(
                             { LinkRow(Icons.Filled.Schedule, "Horloge", if (prefs.clockOn) "${prefs.clockLayout.label}, ${prefs.clockFont.label.lowercase()}" else "Masquée") { page = SheetPage.CLOCK } },
                             { LinkRow(Icons.Filled.Public, "Deuxième ville", if (prefs.hasSecond) "${prefs.secondCity}, heure et météo" else "Heure et météo d'ailleurs") { page = SheetPage.SECOND } },
                             { LinkRow(Icons.Filled.WbSunny, "Météo", if (!prefs.weatherOn) "Masquée" else prefs.city.ifBlank { "Choisir une ville" }) { page = SheetPage.WEATHER } },
+                            {
+                                AllowedSwitch(
+                                    Icons.Filled.Event, "Prochain rendez-vous", "Sous l'horloge, avec le temps restant",
+                                    prefs.agendaOn, Manifest.permission.READ_CALENDAR,
+                                ) { set(prefs.copy(agendaOn = it)) }
+                            },
                             { LinkRow(Icons.Filled.Widgets, "Widgets", if (widgetIds.isEmpty()) "Aucun" else "${widgetIds.size} sur l'accueil") { page = SheetPage.WIDGETS } },
                         )
                         Group(
+                            { LinkRow(Icons.Filled.AutoAwesome, "Thèmes", "Tout le style en un appui") { page = SheetPage.THEMES } },
                             { LinkRow(Icons.Filled.Tune, "Taille et fond", "Icônes ${look.iconSizeDp}, texte ${look.labelSizeSp}") { page = SheetPage.LOOK } },
                             { LinkRow(Icons.Filled.Palette, "Couleurs", "Appli, horloge, clair ou sombre") { page = SheetPage.COLORS } },
                             { LinkRow(Icons.Filled.TextFields, "Icônes, police et texte", "Forme, packs d'icônes, alignement") { leave { onNavigate("settings?section=APPEARANCE") } } },
@@ -237,6 +258,7 @@ fun LamaSheet(
                         )
                         Group(
                             { LinkRow(Icons.Filled.Star, "Favoris", "$favoriteCount sur l'accueil") { leave { onNavigate("favorites") } } },
+                            { Chips("Applis selon le moment", HabitMode.entries, { it.label }, prefs.habitMode) { set(prefs.copy(habitMode = it)) } },
                             { LinkRow(Icons.Filled.Height, "Disposition de l'accueil", "Ordre, marges, widgets") { leave(onEditLayout) } },
                             { LinkRow(Icons.Filled.VisibilityOff, "Applis masquées", if (hiddenCount == 0) "Aucune" else "$hiddenCount") { leave { onNavigate("settings/hidden") } } },
                         )
@@ -248,13 +270,21 @@ fun LamaSheet(
                         )
                         Group(
                             { Chips("Tirer vers le haut pour chercher", SearchPull.entries, { it.label }, prefs.searchPull) { set(prefs.copy(searchPull = it)) } },
+                            {
+                                AllowedSwitch(
+                                    Icons.Filled.Contacts, "Chercher dans les contacts", "Appeler ou écrire depuis la recherche",
+                                    prefs.contactsOn, Manifest.permission.READ_CONTACTS,
+                                ) { set(prefs.copy(contactsOn = it)) }
+                            },
                             { SwitchRow(Icons.Filled.Search, "Bouton Rechercher", "Sous le dernier favori", prefs.searchButton) { set(prefs.copy(searchButton = it)) } },
                             { SwitchRow(Icons.Filled.History, "Dernières applis ouvertes", "Deux lignes de cinq logos", prefs.recentOn) { set(prefs.copy(recentOn = it)) } },
                             { LinkRow(Icons.Filled.SwipeUp, "Gestes") { leave { onNavigate("settings?section=GESTURES") } } },
+                            { PreviewsRow(previews, onSetPreviews) },
                             { LinkRow(Icons.Filled.Notifications, "Notifications et musique") { leave { onNavigate("settings?section=NOTIFICATIONS") } } },
                         )
                         Group(
-                            { LinkRow(Icons.Filled.Save, "Sauvegarde", "Exporter ou importer") { leave { onNavigate("settings?section=BACKUP") } } },
+                            { LinkRow(Icons.Filled.SystemUpdate, "Mises à jour", "Version ${BuildConfig.VERSION_NAME.substringAfterLast('-')}") { page = SheetPage.UPDATES } },
+                            { LinkRow(Icons.Filled.Save, "Sauvegarde", if (AutoBackup.folder(context) == null) "Automatique ou à la main" else "Automatique, chaque semaine") { page = SheetPage.BACKUP } },
                             { LinkRow(Icons.Filled.Settings, "Tous les réglages", "Avec la recherche") { leave { onNavigate("settings") } } },
                         )
                     }
@@ -280,6 +310,9 @@ fun LamaSheet(
                             { LinkRow(Icons.Filled.TextFields, "Couleur du texte de l'accueil") { leave { onNavigate("settings?section=APPEARANCE") } } },
                         )
                     }
+                    SheetPage.THEMES -> ThemesPage(prefs, theme, set, onApplyTheme)
+                    SheetPage.UPDATES -> UpdatesPage(prefs, set)
+                    SheetPage.BACKUP -> BackupPage(onBackupNow) { leave { onNavigate("settings?section=BACKUP") } }
                     SheetPage.SECOND -> SecondCityPage(prefs, set)
                     SheetPage.WIDGETS -> WidgetsPage(widgetIds, onRemoveWidget) { leave(onAddWidget) }
                     SheetPage.CLOCK -> ClockPage(prefs, set)
@@ -564,7 +597,7 @@ private fun dayName(iso: String): String = runCatching {
 }.getOrDefault("")
 
 @Composable
-private fun AppPage(
+internal fun AppPage(
     apps: Map<String, AppInfo>,
     displayName: (AppInfo) -> String,
     selected: String?,
@@ -608,13 +641,13 @@ private fun AppPage(
 }
 
 @Composable
-private fun cardColor() = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+internal fun cardColor() = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
 
 @Composable
-private fun quietColor() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+internal fun quietColor() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
 
 @Composable
-private fun Page(content: @Composable () -> Unit) {
+internal fun Page(content: @Composable () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -625,7 +658,7 @@ private fun Page(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String) {
     Text(
         text,
         fontSize = 15.sp,
@@ -637,7 +670,7 @@ private fun SectionTitle(text: String) {
 
 /** Cards a hair apart, round where the group ends: the prototype's way of grouping rows. */
 @Composable
-private fun Group(vararg rows: @Composable () -> Unit) {
+internal fun Group(vararg rows: @Composable () -> Unit) {
     Column(Modifier.padding(bottom = 16.dp)) {
         rows.forEachIndexed { i, row -> GroupItem(i, rows.size, row) }
     }
@@ -683,7 +716,7 @@ internal fun LinkRow(icon: ImageVector?, title: String, detail: String? = null, 
 }
 
 @Composable
-private fun SwitchRow(icon: ImageVector?, title: String, detail: String?, on: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(icon: ImageVector?, title: String, detail: String?, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -729,7 +762,7 @@ private fun LiveSlider(
 }
 
 @Composable
-private fun <T> Chips(title: String, all: List<T>, label: (T) -> String, selected: T, onPick: (T) -> Unit) {
+internal fun <T> Chips(title: String, all: List<T>, label: (T) -> String, selected: T, onPick: (T) -> Unit) {
     Column(Modifier.padding(vertical = 12.dp)) {
         Text(title, fontSize = 17.sp, modifier = Modifier.padding(start = 18.dp, bottom = 8.dp))
         Row(
