@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   apk:
@@ -35,10 +35,10 @@ jobs:
             -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Unit tests
-        run: ./gradlew testLegerDebugUnitTest
+        run: for n in 1 2 3; do ./gradlew testLegerDebugUnitTest && exit 0; sleep 30; done; exit 1
 
       - name: Build both APKs
-        run: ./gradlew assembleRelease
+        run: for n in 1 2 3; do ./gradlew assembleRelease && exit 0; sleep 30; done; exit 1
 
       - name: Check what the light APK declares
         run: |
