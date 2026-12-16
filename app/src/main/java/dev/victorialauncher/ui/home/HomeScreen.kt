@@ -236,6 +236,9 @@ private fun buildHomeItems(
 /** How long the stack has to have been still before a push past its end counts as one. */
 private const val END_PULL_REST_MS = 250L
 
+/** A push shorter than this was a flick, however slowly it ended. */
+private const val FLICK_MS = 220L
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
@@ -597,6 +600,7 @@ fun HomeScreen(
     // arrives there is scrolling, and stops there; going on takes a gesture of its own.
     var endPullAllowed by remember { mutableStateOf(false) }
     var settledAt by remember { mutableLongStateOf(0L) }
+    var dragStartedAt by remember { mutableLongStateOf(0L) }
     val homeFling = rememberSplineBasedDecay<Float>()
     var pullActionFired by remember { mutableStateOf(false) }
     var peekFired by remember { mutableStateOf(false) }
@@ -751,6 +755,7 @@ fun HomeScreen(
                 onDragStarted = {
                     rawPullDown = 0f
                     val wasGliding = offsetY.gliding
+                    dragStartedAt = SystemClock.uptimeMillis()
                     offsetY.set(offsetY.value)
                     pullActionFired = false
                     peekFired = false
@@ -805,7 +810,12 @@ fun HomeScreen(
                     val wasPulling = endPull.value > 0f
                     if (wasPulling) {
                         // Let go past the mark, on purpose: not flung, and not on the way back.
-                        val flung = -velocity / density.density > searchPull.fastestDpPerSecond
+                        // A flick is told by its length too: one over in a few frames can end on
+                        // a finger that had already slowed down.
+                        val flung = searchPull != SearchPull.FACILE && (
+                            -velocity / density.density > searchPull.fastestDpPerSecond ||
+                                SystemClock.uptimeMillis() - dragStartedAt < FLICK_MS
+                            )
                         if (endPullReady && velocity < 600f && !flung) {
                             if (swipeUpOpensAppList) onPullSearch() else onSwipeUpAction?.invoke()
                         }

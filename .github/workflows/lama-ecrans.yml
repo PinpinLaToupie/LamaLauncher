@@ -19,7 +19,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew assembleLegerDebug
+      - run: ./gradlew assembleLegerRelease
       - run: sudo apt-get install -y -qq imagemagick
       - name: Let the emulator use hardware acceleration
         run: |
@@ -32,4 +32,4 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: false
-          script: bash .github/ecrans/parcours.sh app/build/outputs/apk/leger/debug/*.apk
+          script: bash .github/ecrans/parcours.sh app/build/outputs/apk/leger/release/*.apk

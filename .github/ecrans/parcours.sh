@@ -13,7 +13,10 @@ adb install -r "$1"
 python3 .github/ecrans/reglages.py /tmp/prefs.pb
 adb push /tmp/prefs.pb /data/local/tmp/prefs.pb
 adb shell chmod 644 /data/local/tmp/prefs.pb
-adb shell "run-as $P sh -c 'mkdir -p files/datastore && cp /data/local/tmp/prefs.pb files/datastore/victoria_prefs.preferences_pb'"
+adb root; sleep 4; adb wait-for-device
+D=/data/data/$P; U=$(adb shell stat -c %u $D | tr -d '\r')
+adb shell "mkdir -p $D/files/datastore && cp /data/local/tmp/prefs.pb $D/files/datastore/victoria_prefs.preferences_pb && chown -R $U:$U $D/files && restorecon -R $D/files"
+adb shell cmd package compile -m speed -f $P
 adb shell cmd locale set-app-locales $P --locales fr-FR
 adb shell am force-stop $P
 adb shell cmd package set-home-activity $P/dev.victorialauncher.MainActivity
@@ -23,7 +26,7 @@ shot 01-accueil 12
 X=960;  T=1006; B=2200          # the strip: 43 % to 94 % of 2340
 me DOWN $X 1020; me MOVE $X 1030; me MOVE $X 1060; shot 02-dossiers-doigt 2; me UP $X 1060
 adb shell input keyevent KEYCODE_HOME; sleep 2
-swipe 600 2000 600 800 90; shot 03-elan 3
+swipe 600 2000 600 1400 80; shot 03-elan 3
 for k in 1 2 3 4 5 6; do swipe 600 2000 600 500 110; sleep 1; done; shot 04-six-balayages 2
 me DOWN 600 1900; me MOVE 600 1850; me MOVE 600 1700; shot 05-tire .5
 me MOVE 600 1600; me MOVE 600 1500; me MOVE 600 1450; shot 06-pret .5
