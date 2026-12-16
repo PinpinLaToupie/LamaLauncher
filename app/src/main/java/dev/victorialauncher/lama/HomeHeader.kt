@@ -11,6 +11,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Cloud
@@ -33,6 +36,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +52,7 @@ import dev.victorialauncher.data.AppInfo
 import dev.victorialauncher.data.EntryKind
 import dev.victorialauncher.data.HomeAlignment
 import java.text.Normalizer
+import java.util.TimeZone
 
 fun Sky.icon(isDay: Boolean = true): ImageVector = when (this) {
     Sky.CLEAR -> if (isDay) Icons.Filled.WbSunny else Icons.Filled.NightsStay
@@ -72,8 +80,11 @@ private fun Context.open(intent: Intent) {
     runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
-/** The clock, the date and the weather above the favorites. */
-@OptIn(ExperimentalFoundationApi::class)
+/** How often the phone is asked where it is while the home screen is in use. */
+private const val LOCATE_EVERY_MS = 30 * 60_000L
+
+/** The clock, the date and the weather above the favorites, and another city's beside them. */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun HomeHeader(
     prefs: LamaPrefs,
@@ -82,17 +93,30 @@ fun HomeHeader(
     alignment: HomeAlignment,
     onLaunch: (AppInfo) -> Unit,
     onOpenSheet: (SheetPage) -> Unit,
+    onLocated: (City) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val now = rememberNow()
-    val weather by WeatherRepository.weather.collectAsState()
+    val weather by WeatherRepository.weather(WeatherRepository.Slot.HERE).collectAsState()
+    val elsewhere by WeatherRepository.weather(WeatherRepository.Slot.SECOND).collectAsState()
+    var locatedAt by rememberSaveable { mutableLongStateOf(0L) }
+    LaunchedEffect(now, prefs.autoLocation, prefs.weatherOn) {
+        if (!prefs.autoLocation || !prefs.weatherOn) return@LaunchedEffect
+        if (now.time - locatedAt in 0 until LOCATE_EVERY_MS) return@LaunchedEffect
+        val place = Locator.find(context.applicationContext) ?: return@LaunchedEffect
+        locatedAt = now.time
+        if (place.latitude != prefs.latitude || place.longitude != prefs.longitude) onLocated(place)
+    }
     // Asked on every minute the home screen is up; the repository answers from what it has
     // until that is half an hour old.
     LaunchedEffect(now, prefs.weatherOn, prefs.latitude, prefs.longitude, prefs.city) {
         WeatherRepository.refresh(context.applicationContext, prefs)
     }
-    if (!prefs.clockOn && !prefs.weatherOn) return
+    LaunchedEffect(now, prefs.secondOn, prefs.secondLatitude, prefs.secondLongitude) {
+        WeatherRepository.refresh(context.applicationContext, prefs, WeatherRepository.Slot.SECOND)
+    }
+    if (!prefs.clockOn && !prefs.weatherOn && !prefs.hasSecond) return
 
     @Composable
     fun Modifier.press(label: String, page: SheetPage, onClick: () -> Unit) = combinedClickable(
@@ -103,84 +127,135 @@ fun HomeHeader(
         onClick = onClick,
     )
 
+    @Composable
+    fun Temperature(w: Weather?, text: String, onClick: () -> Unit, page: SheetPage) {
+        Row(
+            modifier = Modifier
+                .press("Météo", page, onClick)
+                .heightIn(min = 36.dp)
+                .padding(vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                (w?.sky ?: Sky.PARTLY).icon(w?.isDay ?: true),
+                contentDescription = w?.sky?.label ?: "Météo",
+                tint = contentColor,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(text, color = contentColor, fontSize = 16.sp)
+        }
+    }
+
+    fun openWeatherApp(page: SheetPage) {
+        val app = weatherAppOf(prefs, apps)
+        if (app != null) onLaunch(app) else onOpenSheet(page)
+    }
+
     val twentyFour = DateFormat.is24HourFormat(context)
     val side = when (alignment) {
         HomeAlignment.LEFT -> Alignment.Start
         HomeAlignment.CENTER -> Alignment.CenterHorizontally
         HomeAlignment.RIGHT -> Alignment.End
     }
-    Column(
+    // The second city goes beside the clock while there is room, and under it when a large
+    // clock leaves none.
+    FlowRow(
         modifier = modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 6.dp),
-        horizontalAlignment = side,
+        horizontalArrangement = Arrangement.spacedBy(26.dp, side),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (prefs.clockOn) {
-            ClockFace(
-                layout = prefs.clockLayout,
-                font = prefs.clockFont,
-                tint = prefs.clockTint,
-                now = now,
-                twentyFour = twentyFour,
-                color = contentColor,
-                baseSizeSp = 60f * prefs.clockSizePercent / 100f,
-                modifier = Modifier.press("Alarmes", SheetPage.ROOT) {
-                    context.open(Intent(AlarmClock.ACTION_SHOW_ALARMS))
-                },
-            )
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            if (prefs.clockOn && prefs.clockLayout != ClockLayout.DATE) {
-                val showsDay = prefs.clockLayout == ClockLayout.JOUR || prefs.clockLayout == ClockLayout.JOUR_COUPE
-                val text = if (showsDay) {
-                    hourAndMinute(now, twentyFour) + " · " + shortDate(now)
-                } else {
-                    shortDay(now) + " " + shortDate(now)
-                }
-                Text(
-                    text,
+        if (prefs.clockOn || prefs.weatherOn) Column(Modifier.align(Alignment.Bottom), horizontalAlignment = side) {
+            if (prefs.clockOn) {
+                ClockFace(
+                    layout = prefs.clockLayout,
+                    font = prefs.clockFont,
+                    tint = prefs.clockTint,
+                    now = now,
+                    twentyFour = twentyFour,
                     color = contentColor,
-                    fontSize = 16.sp,
-                    modifier = Modifier
-                        .press("Agenda", SheetPage.ROOT) {
-                            val day = CalendarContract.CONTENT_URI.buildUpon()
-                                .appendPath("time").appendPath(now.time.toString()).build()
-                            context.open(Intent(Intent.ACTION_VIEW, day))
-                        }
-                        .heightIn(min = 36.dp)
-                        .padding(vertical = 7.dp),
+                    baseSizeSp = 60f * prefs.clockSizePercent / 100f,
+                    modifier = Modifier.press("Alarmes", SheetPage.ROOT) {
+                        context.open(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+                    },
+                    main = prefs.clockMain,
+                    accent = prefs.clockAccent,
                 )
             }
-            if (prefs.weatherOn) {
-                Row(
-                    modifier = Modifier
-                        .press("Météo", SheetPage.WEATHER) {
-                            val app = weatherAppOf(prefs, apps)
-                            if (prefs.hasCity && app != null) onLaunch(app) else onOpenSheet(SheetPage.WEATHER)
-                        }
-                        .heightIn(min = 36.dp)
-                        .padding(vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val w = weather
-                    Icon(
-                        (w?.sky ?: Sky.PARTLY).icon(w?.isDay ?: true),
-                        contentDescription = w?.sky?.label ?: "Météo",
-                        tint = contentColor,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                if (prefs.clockOn && prefs.clockLayout != ClockLayout.DATE) {
+                    val showsDay = prefs.clockLayout == ClockLayout.JOUR || prefs.clockLayout == ClockLayout.JOUR_COUPE
+                    val text = if (showsDay) {
+                        hourAndMinute(now, twentyFour) + " · " + shortDate(now)
+                    } else {
+                        shortDay(now) + " " + shortDate(now)
+                    }
                     Text(
+                        text,
+                        color = contentColor,
+                        fontSize = 16.sp,
+                        modifier = Modifier
+                            .press("Agenda", SheetPage.ROOT) {
+                                val day = CalendarContract.CONTENT_URI.buildUpon()
+                                    .appendPath("time").appendPath(now.time.toString()).build()
+                                context.open(Intent(Intent.ACTION_VIEW, day))
+                            }
+                            .heightIn(min = 36.dp)
+                            .padding(vertical = 7.dp),
+                    )
+                }
+                if (prefs.weatherOn) {
+                    val w = weather
+                    Temperature(
+                        w,
                         when {
-                            !prefs.hasCity -> "Choisir ma ville"
+                            !prefs.hasCity -> "Activer la météo"
                             w == null -> "--°"
                             else -> degrees(w.temperature, prefs.fahrenheit)
                         },
-                        color = contentColor,
-                        fontSize = 16.sp,
+                        { if (prefs.hasCity) openWeatherApp(SheetPage.WEATHER) else onOpenSheet(SheetPage.WEATHER) },
+                        SheetPage.WEATHER,
                     )
                 }
+            }
+        }
+        if (prefs.hasSecond) {
+            val zone = remember(prefs.secondZone) { TimeZone.getTimeZone(prefs.secondZone) }
+            val otherDay = shortDay(now, zone).takeIf { it != shortDay(now) }
+            Column(Modifier.align(Alignment.Bottom), horizontalAlignment = side) {
+                val open = Modifier.press("Deuxième ville", SheetPage.SECOND) { onOpenSheet(SheetPage.SECOND) }
+                Text(
+                    prefs.secondCity,
+                    color = contentColor,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = open.widthIn(max = 150.dp),
+                )
+                ClockFace(
+                    layout = ClockLayout.LIGNE,
+                    font = prefs.clockFont,
+                    tint = prefs.clockTint,
+                    now = now,
+                    twentyFour = twentyFour,
+                    color = contentColor,
+                    baseSizeSp = 30f,
+                    modifier = open,
+                    main = prefs.clockMain,
+                    accent = prefs.clockAccent,
+                    zone = zone,
+                )
+                val w = elsewhere
+                val degrees = if (w == null) "--°" else degrees(w.temperature, prefs.fahrenheit)
+                Temperature(
+                    w,
+                    if (otherDay == null) degrees else "$degrees · $otherDay",
+                    { openWeatherApp(SheetPage.SECOND) },
+                    SheetPage.SECOND,
+                )
             }
         }
     }

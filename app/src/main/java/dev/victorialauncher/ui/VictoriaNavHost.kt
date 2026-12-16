@@ -72,10 +72,14 @@ import dev.victorialauncher.data.QuickLaunchSlot
 import dev.victorialauncher.data.TextColorMode
 import androidx.compose.ui.res.stringResource
 import dev.victorialauncher.R
+import kotlinx.coroutines.flow.first
+import dev.victorialauncher.widget.isVictoriaClock
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.navigation.navArgument
 import dev.victorialauncher.ui.settings.LocalSettingsSection
 import dev.victorialauncher.lama.FOLDER_TILE_EXTRA_DP
+import dev.victorialauncher.lama.LamaPrefs
+import dev.victorialauncher.lama.ThemeMode
 import dev.victorialauncher.ui.home.folderPreviewDp
 import dev.victorialauncher.data.folderIdFromToken
 import dev.victorialauncher.data.stripsOtherProfiles
@@ -416,25 +420,16 @@ fun VictoriaNavHost(
     val scrubBand by app.prefs.scrubBand.collectAsState(initial = null)
     val layoutDefaultsVersion by app.prefs.layoutDefaultsVersion.collectAsState(initial = null)
 
-    // A brand new launcher gets its own clock, so the home screen is not simply empty on first
-    // sight. Only ever on an install that has never been set up — the marker is written once,
-    // before anything the user does — and only while there is no widget at all, so nobody's
-    // arrangement is added to and a widget they removed does not come back.
-    LaunchedEffect(layoutDefaultsVersion, widgetIds) {
-        if (layoutDefaultsVersion != 1 || widgetIds.isNotEmpty()) return@LaunchedEffect
-        val manager = AppWidgetManager.getInstance(context)
-        val id = app.widgetHost.allocateAppWidgetId()
-        val bound = runCatching {
-            manager.bindAppWidgetIdIfAllowed(id, ClockWidgetProvider.componentName(context))
-        }.getOrDefault(false)
-        if (!bound) {
-            // Binding is refused unless this launcher holds the home role, which it may not
-            // yet on the very first run. The id is given back rather than left stranded.
+    // Victoria put a clock widget of its own on any home screen without a widget, every time there
+    // was none, so one taken off came straight back. The clock is part of the header here; the one
+    // already added that way is taken off once, and any added on purpose afterwards is left alone.
+    LaunchedEffect(widgetIds) {
+        if (widgetIds.isEmpty() || app.prefs.lama.first().phantomClockGone) return@LaunchedEffect
+        widgetIds.filter { isVictoriaClock(context, it) }.forEach { id ->
             runCatching { app.widgetHost.deleteAppWidgetId(id) }
-            return@LaunchedEffect
+            app.prefs.removeWidgetId(id)
         }
-        ClockWidgetProvider.render(context, manager, id)
-        app.prefs.addWidgetId(id)
+        app.prefs.updateLama { it.copy(phantomClockGone = true) }
     }
     val welcomeSeen by app.prefs.welcomeSeen.collectAsState(initial = true)
     val hasCustomLayout by app.prefs.hasCustomLayout.collectAsState(initial = true)
@@ -448,7 +443,12 @@ fun VictoriaNavHost(
     // light strip behind it (#232), and its gesture handle already adapts on its own.
     val backStackEntry by navController.currentBackStackEntryAsState()
     val onHome = backStackEntry?.destination?.route == "home"
-    val systemDark = isSystemInDarkTheme()
+    val lamaPrefs by app.prefs.lama.collectAsState(initial = LamaPrefs())
+    val systemDark = when (lamaPrefs.themeMode) {
+        ThemeMode.SYSTEME -> isSystemInDarkTheme()
+        ThemeMode.CLAIR -> false
+        ThemeMode.SOMBRE -> true
+    }
     val barView = LocalView.current
     SideEffect {
         var ctx: Context? = barView.context

@@ -882,8 +882,9 @@ class Prefs(private val context: Context) {
     /** How far down the screen a scrubbed letter is parked, as a percentage of the viewport. */
     val lama: Flow<LamaPrefs> = data.map { LamaPrefs.read(it) }.distinctUntilChanged()
 
-    suspend fun setLama(value: LamaPrefs) {
-        context.dataStore.edit { value.write(it) }
+    /** Read and written in one go, so a place found meanwhile and a setting touched both stand. */
+    suspend fun updateLama(change: (LamaPrefs) -> LamaPrefs) {
+        context.dataStore.edit { change(LamaPrefs.read(it)).write(it) }
     }
 
     val sectionTopPercent: Flow<Int> =

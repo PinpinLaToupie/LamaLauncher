@@ -25,6 +25,7 @@ import dev.victorialauncher.data.IconShape
 import dev.victorialauncher.media.NowPlayingListenerService
 import dev.victorialauncher.service.StatusBarFader
 import dev.victorialauncher.widget.ClockWidgetProvider
+import dev.victorialauncher.lama.LamaPrefs
 import dev.victorialauncher.ui.VictoriaNavHost
 import dev.victorialauncher.ui.common.IconConfig
 import dev.victorialauncher.ui.common.LocalIconConfig
@@ -164,7 +165,8 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            VictoriaTheme(font = font, fontFile = fontFile) {
+            val lama by app.prefs.lama.collectAsState(initial = LamaPrefs())
+            VictoriaTheme(font = font, fontFile = fontFile, accent = lama.accent, mode = lama.themeMode) {
                 CompositionLocalProvider(LocalIconConfig provides iconConfig) {
                     VictoriaNavHost(
                         app = app,

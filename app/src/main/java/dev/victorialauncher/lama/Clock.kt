@@ -45,6 +45,7 @@ import dev.victorialauncher.R
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 enum class ClockLayout(val label: String) {
     LIGNE("Ligne"),
@@ -132,10 +133,11 @@ fun rememberNow(): Date {
     return now
 }
 
-private fun format(pattern: String, at: Date) = SimpleDateFormat(pattern, Locale.getDefault()).format(at)
+private fun format(pattern: String, at: Date, zone: TimeZone = TimeZone.getDefault()) =
+    SimpleDateFormat(pattern, Locale.getDefault()).apply { timeZone = zone }.format(at)
 
-fun shortDay(at: Date): String = format("EEE", at).trimEnd('.')
-fun shortDate(at: Date): String = format("d MMM", at)
+fun shortDay(at: Date, zone: TimeZone = TimeZone.getDefault()): String = format("EEE", at, zone).trimEnd('.')
+fun shortDate(at: Date, zone: TimeZone = TimeZone.getDefault()): String = format("d MMM", at, zone)
 fun hourAndMinute(at: Date, twentyFour: Boolean): String = format(if (twentyFour) "HH:mm" else "h:mm", at)
 
 /** Only the big part of the clock; the line of details is drawn by whoever shows it. */
@@ -149,12 +151,17 @@ fun ClockFace(
     color: Color,
     baseSizeSp: Float,
     modifier: Modifier = Modifier,
+    /** The colors chosen for it, or [AUTO_COLOR] for the text's own and one from the theme. */
+    main: Int = AUTO_COLOR,
+    accent: Int = AUTO_COLOR,
+    zone: TimeZone = TimeZone.getDefault(),
 ) {
-    val lite = lerp(MaterialTheme.colorScheme.primary, color, 0.25f)
-    val first = if (tint == ClockTint.UNIE) color else lite
-    val second = if (tint == ClockTint.COULEUR) lite else color
-    val hours = format(if (twentyFour) "HH" else "hh", now)
-    val minutes = format("mm", now)
+    val base = if (main == AUTO_COLOR) color else Color(main)
+    val lite = if (accent == AUTO_COLOR) lerp(MaterialTheme.colorScheme.primary, color, 0.25f) else Color(accent)
+    val first = if (tint == ClockTint.UNIE) base else lite
+    val second = if (tint == ClockTint.COULEUR) lite else base
+    val hours = format(if (twentyFour) "HH" else "hh", now, zone)
+    val minutes = format("mm", now, zone)
     val size = baseSizeSp * font.scale
 
     @Composable

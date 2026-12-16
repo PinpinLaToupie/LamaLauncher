@@ -21,6 +21,10 @@ import android.graphics.Typeface
 import androidx.compose.ui.text.font.FontFamily
 import java.io.File
 import dev.victorialauncher.data.AppFont
+import androidx.compose.runtime.remember
+import dev.victorialauncher.lama.AUTO_COLOR
+import dev.victorialauncher.lama.ThemeMode
+import dev.victorialauncher.lama.accentScheme
 
 fun AppFont.toFontFamily(): FontFamily = when (this) {
     AppFont.SYSTEM -> FontFamily.Default
@@ -95,9 +99,15 @@ private val VictoriaShapes = Shapes(
 fun VictoriaTheme(
     font: AppFont = AppFont.SYSTEM,
     fontFile: String? = null,
+    accent: Int = AUTO_COLOR,
+    mode: ThemeMode = ThemeMode.SYSTEME,
     content: @Composable () -> Unit,
 ) {
-    val darkTheme = isSystemInDarkTheme()
+    val darkTheme = when (mode) {
+        ThemeMode.SYSTEME -> isSystemInDarkTheme()
+        ThemeMode.CLAIR -> false
+        ThemeMode.SOMBRE -> true
+    }
     val context = LocalContext.current
     // On Android 12+, use the system's Material You palette (derived from the user's
     // wallpaper) so Settings/dialogs feel like stock Android instead of a bespoke skin;
@@ -108,7 +118,10 @@ fun VictoriaTheme(
     } else {
         if (darkTheme) DarkColors else LightColors
     }
-    val colors = baseColors.copy(background = Color.Transparent)
+    val colors = remember(baseColors, accent, darkTheme) {
+        (if (accent == AUTO_COLOR) baseColors else accentScheme(baseColors, accent, darkTheme))
+            .copy(background = Color.Transparent)
+    }
     val baseTypography = MaterialTheme.typography
     val fontFamily = fontFamilyOf(font, fontFile)
     val typography = baseTypography.copy(

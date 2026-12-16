@@ -46,7 +46,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
@@ -71,8 +71,8 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import dev.victorialauncher.lama.ActionSheet
+import dev.victorialauncher.lama.MenuRow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -147,6 +147,7 @@ import dev.victorialauncher.data.HomeAlignment
 import dev.victorialauncher.data.IconSide
 import dev.victorialauncher.data.ShortcutSwipe
 import dev.victorialauncher.ui.common.AppIcon
+import dev.victorialauncher.ui.common.AppShortcutItems
 import dev.victorialauncher.ui.common.AppShortcutMenu
 import dev.victorialauncher.ui.common.swipeForShortcuts
 import dev.victorialauncher.ui.common.LocalIconConfig
@@ -1258,7 +1259,9 @@ fun AppListScreen(
                         Modifier.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                     }
                 )
-                .imePadding()
+                // Where the keyboard is going rather than where it is: the list takes its new
+                // height once, behind the rising keyboard, not again on each of its frames.
+                .windowInsetsPadding(WindowInsets.imeAnimationTarget)
         ) {
         val onSearchGo: () -> Unit = {
             val first = displayModel.rows.filterIsInstance<AppListRow.Entry>().firstOrNull()
@@ -1816,12 +1819,18 @@ private fun AppRow(
 
         AppShortcutMenu(app, shortcutMenu, labelSizeSp) { shortcutMenu = false }
 
-        DropdownMenu(expanded = menuExpanded, onDismissRequest = onDismissMenu, offset = menuOffset) {
+        ActionSheet(
+            expanded = menuExpanded,
+            onDismissRequest = onDismissMenu,
+            title = label,
+            icon = { AppIcon(app, 44) },
+        ) {
+            if (app.kind == EntryKind.APP) AppShortcutItems(app, menuExpanded, labelSizeSp, onDismissMenu)
             // Not offered while the favorites keep themselves. Starring an app wrote to a list
             // nothing was drawing, so the app never appeared and there was nothing on screen to
             // say why — which is what #77 reported as favorites being broken.
             if (favoritesEditable) {
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(if (isFavorite) R.string.applist_remove_favorite else R.string.applist_add_favorite)) },
                     leadingIcon = {
                         Icon(
@@ -1832,7 +1841,7 @@ private fun AppRow(
                     onClick = { onDismissMenu(); onSetFavorite(!isFavorite) },
                 )
             }
-            DropdownMenuItem(
+            MenuRow(
                 text = { Text(stringResource(R.string.action_edit_icon_and_name)) },
                 leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
                 onClick = { onDismissMenu(); onEdit() },
@@ -1841,7 +1850,7 @@ private fun AppRow(
             // something else — a shortcut, the private space — would send the system looking
             // for a package that is not there.
             if (app.kind == EntryKind.APP) {
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.action_app_info)) },
                     leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) },
                     onClick = { onDismissMenu(); onAppInfo() },
@@ -1849,7 +1858,7 @@ private fun AppRow(
             }
             if (app.kind == EntryKind.PRIVATE_SPACE && app.componentName.className == PRIVATE_SPACE_UNLOCKED_CLASS) {
                 val context = LocalContext.current
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.private_space_install_apps)) },
                     leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
                     onClick = {
@@ -1863,7 +1872,7 @@ private fun AppRow(
             }
             if (app.kind == EntryKind.PRIVATE_SPACE) {
                 val context = LocalContext.current
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.private_space_settings)) },
                     leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
                     onClick = {
@@ -1878,25 +1887,25 @@ private fun AppRow(
             // Hands the shortcut back to the app that pinned it, which is the only way one
             // ever leaves: nothing uninstalls a shortcut.
             if (app.kind == EntryKind.SHORTCUT) {
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.action_remove_shortcut)) },
                     leadingIcon = { Icon(Icons.Filled.LinkOff, contentDescription = null) },
                     onClick = { onDismissMenu(); onUnpin() },
                 )
             }
-            DropdownMenuItem(
+            MenuRow(
                 text = { Text(stringResource(R.string.action_move_to_folder)) },
                 leadingIcon = { Icon(Icons.Filled.Folder, contentDescription = null) },
                 onClick = { onDismissMenu(); onMoveToFolder() },
             )
             onRemoveFromFolder?.let { remove ->
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.home_folder_remove_app)) },
                     leadingIcon = { Icon(Icons.Filled.LinkOff, contentDescription = null) },
                     onClick = { onDismissMenu(); remove() },
                 )
             }
-            DropdownMenuItem(
+            MenuRow(
                 text = {
                     Text(
                         stringResource(
@@ -2004,25 +2013,30 @@ private fun FolderListRow(
             }
         }
 
-        DropdownMenu(expanded = menuExpanded, onDismissRequest = onDismissMenu, offset = menuOffset) {
-            DropdownMenuItem(
+        ActionSheet(
+            expanded = menuExpanded,
+            onDismissRequest = onDismissMenu,
+            title = row.folder.name,
+            icon = { FolderIcon(row.members, 44, MaterialTheme.colorScheme.onSurface, row.folder.icon) },
+        ) {
+            MenuRow(
                 text = { Text(stringResource(R.string.action_edit_icon_and_name)) },
                 leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                 onClick = onEdit,
             )
-            DropdownMenuItem(
+            MenuRow(
                 text = { Text(stringResource(R.string.home_folder_choose_apps)) },
                 leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
                 onClick = onManage,
             )
-            DropdownMenuItem(
+            MenuRow(
                 text = {
                     Text(stringResource(if (onHome) R.string.folder_remove_from_home else R.string.folder_add_to_home))
                 },
                 leadingIcon = { Icon(if (onHome) Icons.Filled.StarBorder else Icons.Filled.Star, contentDescription = null) },
                 onClick = { onSetOnHome(!onHome) },
             )
-            DropdownMenuItem(
+            MenuRow(
                 text = { Text(stringResource(R.string.home_folder_delete)) },
                 leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
                 onClick = onDelete,

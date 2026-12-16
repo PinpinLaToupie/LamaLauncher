@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenu
+import dev.victorialauncher.lama.ActionSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpOffset
@@ -24,11 +24,12 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun TouchAnchoredMenu(
     expanded: Boolean,
-    offset: DpOffset,
+    /** Where the press was. Kept for the callers that track it; a sheet opens from the bottom. */
+    @Suppress("UNUSED_PARAMETER") offset: DpOffset,
     onDismissRequest: () -> Unit,
-    content: @Composable ColumnScope.() -> Unit,
+    title: String? = null,
+    icon: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
 ) {
-    Box(modifier = Modifier.offset(x = offset.x, y = offset.y).size(0.dp)) {
-        DropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest, content = content)
-    }
+    ActionSheet(expanded, onDismissRequest, title, icon, content)
 }

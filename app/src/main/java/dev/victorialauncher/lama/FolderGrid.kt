@@ -20,9 +20,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FolderOff
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -121,13 +121,18 @@ fun FolderGridRow(
                     onLongClick = { menu = true },
                     modifier = Modifier.fillMaxWidth(),
                 ) { FolderIcon(members, iconSizeDp + FOLDER_TILE_EXTRA_DP, contentColor, folder.icon) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
+                ActionSheet(
+                    expanded = menu,
+                    onDismissRequest = { menu = false },
+                    title = folder.name,
+                    icon = { FolderIcon(members, 44, MaterialTheme.colorScheme.onSurface, folder.icon) },
+                ) {
+                    MenuRow(
                         text = { Text("Modifier l'icône et le nom") },
                         leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                         onClick = { menu = false; onEdit(folder) },
                     )
-                    DropdownMenuItem(
+                    MenuRow(
                         text = { Text("Choisir les applis") },
                         leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
                         onClick = { menu = false; onManage(folder) },
@@ -152,7 +157,7 @@ fun FolderPanel(
     onAppInfo: (AppInfo) -> Unit,
     onRemove: (AppInfo) -> Unit,
     onDismiss: () -> Unit,
-) {
+) = PlainText {
     val ink = MaterialTheme.colorScheme.onSurface
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -185,13 +190,20 @@ fun FolderPanel(
                         onLongClick = { menu = true },
                         modifier = Modifier.fillMaxWidth(),
                     ) { AppIcon(app, iconSizeDp + FOLDER_TILE_EXTRA_DP) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(
+                    ActionSheet(
+                        expanded = menu,
+                        onDismissRequest = { menu = false },
+                        title = displayName(app),
+                        icon = { AppIcon(app, 44) },
+                    ) {
+                        MenuRow(
                             text = { Text("Infos sur l'appli") },
+                            leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) },
                             onClick = { menu = false; onAppInfo(app) },
                         )
-                        DropdownMenuItem(
+                        MenuRow(
                             text = { Text("Retirer du dossier") },
+                            leadingIcon = { Icon(Icons.Filled.FolderOff, contentDescription = null) },
                             onClick = { menu = false; onRemove(app) },
                         )
                     }

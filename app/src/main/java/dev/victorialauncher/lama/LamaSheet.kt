@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.lama
 
+import android.Manifest
+import android.appwidget.AppWidgetManager
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -36,7 +40,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Fullscreen
@@ -99,6 +108,9 @@ import kotlin.math.roundToInt
 enum class SheetPage(val title: String, val parent: SheetPage?) {
     ROOT("Réglages", null),
     LOOK("Taille et fond", ROOT),
+    COLORS("Couleurs", ROOT),
+    SECOND("Deuxième ville", ROOT),
+    WIDGETS("Widgets", ROOT),
     CLOCK("Horloge", ROOT),
     WEATHER("Météo", ROOT),
     WEATHER_APP("Appli météo", WEATHER),
@@ -122,7 +134,9 @@ data class LookValues(
 fun LamaSheet(
     start: SheetPage,
     prefs: LamaPrefs,
-    onSetPrefs: (LamaPrefs) -> Unit,
+    onSetPrefs: ((LamaPrefs) -> LamaPrefs) -> Unit,
+    widgetIds: List<Int>,
+    onRemoveWidget: (Int) -> Unit,
     look: LookValues,
     onSetIconSize: (Int) -> Unit,
     onSetLabelSize: (Int) -> Unit,
@@ -144,6 +158,18 @@ fun LamaSheet(
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val scope = rememberCoroutineScope()
     var page by remember { mutableStateOf(start) }
+    // What the sheet shows can be a beat behind what is stored, and the place can be found while
+    // it is open: anything but a change of city leaves the stored place alone.
+    val set: (LamaPrefs) -> Unit = { next ->
+        onSetPrefs { stored ->
+            val kept = next.copy(phantomClockGone = stored.phantomClockGone)
+            if (next.latitude == prefs.latitude && next.longitude == prefs.longitude) {
+                kept.copy(city = stored.city, latitude = stored.latitude, longitude = stored.longitude)
+            } else {
+                kept
+            }
+        }
+    }
 
     fun leave(then: () -> Unit) {
         scope.launch { state.hide() }.invokeOnCompletion { onDismiss(); then() }
@@ -155,7 +181,7 @@ fun LamaSheet(
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
         containerColor = MaterialTheme.colorScheme.surface,
         // Light, so what the sliders change can be seen changing above the sheet.
-        scrimColor = Color.Black.copy(alpha = if (page == SheetPage.LOOK || page == SheetPage.CLOCK) 0f else 0.3f),
+        scrimColor = Color.Black.copy(alpha = if (page == SheetPage.LOOK || page == SheetPage.CLOCK || page == SheetPage.SECOND || page == SheetPage.COLORS) 0f else 0.3f),
     ) {
         // Back climbs out of a page first, and only then closes the sheet.
         BackHandler { page.parent?.let { page = it } ?: leave {} }
@@ -187,12 +213,14 @@ fun LamaSheet(
                         val context = LocalContext.current
                         Group(
                             { LinkRow(Icons.Filled.Schedule, "Horloge", if (prefs.clockOn) "${prefs.clockLayout.label}, ${prefs.clockFont.label.lowercase()}" else "Masquée") { page = SheetPage.CLOCK } },
+                            { LinkRow(Icons.Filled.Public, "Deuxième ville", if (prefs.hasSecond) "${prefs.secondCity}, heure et météo" else "Heure et météo d'ailleurs") { page = SheetPage.SECOND } },
                             { LinkRow(Icons.Filled.WbSunny, "Météo", if (!prefs.weatherOn) "Masquée" else prefs.city.ifBlank { "Choisir une ville" }) { page = SheetPage.WEATHER } },
-                            { LinkRow(Icons.Filled.Widgets, "Ajouter un widget") { leave(onAddWidget) } },
+                            { LinkRow(Icons.Filled.Widgets, "Widgets", if (widgetIds.isEmpty()) "Aucun" else "${widgetIds.size} sur l'accueil") { page = SheetPage.WIDGETS } },
                         )
                         Group(
                             { LinkRow(Icons.Filled.Tune, "Taille et fond", "Icônes ${look.iconSizeDp}, texte ${look.labelSizeSp}") { page = SheetPage.LOOK } },
-                            { LinkRow(Icons.Filled.Palette, "Icônes, police et couleurs", "Forme, packs d'icônes, alignement") { leave { onNavigate("settings?section=APPEARANCE") } } },
+                            { LinkRow(Icons.Filled.Palette, "Couleurs", "Appli, horloge, clair ou sombre") { page = SheetPage.COLORS } },
+                            { LinkRow(Icons.Filled.TextFields, "Icônes, police et texte", "Forme, packs d'icônes, alignement") { leave { onNavigate("settings?section=APPEARANCE") } } },
                             {
                                 LinkRow(Icons.Filled.Wallpaper, "Fond d'écran") {
                                     leave {
@@ -212,13 +240,14 @@ fun LamaSheet(
                             { LinkRow(Icons.Filled.VisibilityOff, "Applis masquées", if (hiddenCount == 0) "Aucune" else "$hiddenCount") { leave { onNavigate("settings/hidden") } } },
                         )
                         Group(
-                            { SwitchRow(Icons.Filled.Fullscreen, "Liste en plein écran", "Chaque lettre remplit l'écran", prefs.fullScreenList) { onSetPrefs(prefs.copy(fullScreenList = it)) } },
-                            { SwitchRow(Icons.Filled.Folder, "Dossiers en grille", "$folderCount dossiers", prefs.folderGrid) { onSetPrefs(prefs.copy(folderGrid = it)) } },
+                            { SwitchRow(Icons.Filled.Fullscreen, "Liste en plein écran", "Chaque lettre remplit l'écran", prefs.fullScreenList) { set(prefs.copy(fullScreenList = it)) } },
+                            { SwitchRow(Icons.Filled.Folder, "Dossiers en grille", "$folderCount dossiers", prefs.folderGrid) { set(prefs.copy(folderGrid = it)) } },
                             { LinkRow(Icons.Filled.SortByAlpha, "Position de l'alphabet", "Hauteur de départ et de fin") { leave(onEditAlphabet) } },
                             { LinkRow(Icons.Filled.Apps, "Vague, lettres et liste") { leave { onNavigate("settings?section=APP_LIST") } } },
                         )
                         Group(
-                            { Chips("Tirer vers le haut pour chercher", SearchPull.entries, { it.label }, prefs.searchPull) { onSetPrefs(prefs.copy(searchPull = it)) } },
+                            { Chips("Tirer vers le haut pour chercher", SearchPull.entries, { it.label }, prefs.searchPull) { set(prefs.copy(searchPull = it)) } },
+                            { SwitchRow(Icons.Filled.Search, "Bouton Rechercher", "Sous le dernier favori", prefs.searchButton) { set(prefs.copy(searchButton = it)) } },
                             { LinkRow(Icons.Filled.SwipeUp, "Gestes") { leave { onNavigate("settings?section=GESTURES") } } },
                             { LinkRow(Icons.Filled.Notifications, "Notifications et musique") { leave { onNavigate("settings?section=NOTIFICATIONS") } } },
                         )
@@ -238,10 +267,23 @@ fun LamaSheet(
                             { LiveSlider("Assombrir la liste", look.dimList, 0f..1f, { "${(it * 100).roundToInt()} %" }, onSetDimList) },
                         )
                     }
-                    SheetPage.CLOCK -> ClockPage(prefs, onSetPrefs)
-                    SheetPage.WEATHER -> WeatherPage(prefs, onSetPrefs, apps, displayName) { page = SheetPage.WEATHER_APP }
+                    SheetPage.COLORS -> Page {
+                        Group(
+                            { ColorChoice("Couleur de l'appli", ACCENTS, prefs.accent) { set(prefs.copy(accent = it)) } },
+                            { Chips("Réglages et menus", ThemeMode.entries, { it.label }, prefs.themeMode) { set(prefs.copy(themeMode = it)) } },
+                        )
+                        SectionTitle("Horloge")
+                        Group(*clockColors(prefs, set))
+                        Group(
+                            { LinkRow(Icons.Filled.TextFields, "Couleur du texte de l'accueil") { leave { onNavigate("settings?section=APPEARANCE") } } },
+                        )
+                    }
+                    SheetPage.SECOND -> SecondCityPage(prefs, set)
+                    SheetPage.WIDGETS -> WidgetsPage(widgetIds, onRemoveWidget) { leave(onAddWidget) }
+                    SheetPage.CLOCK -> ClockPage(prefs, set)
+                    SheetPage.WEATHER -> WeatherPage(prefs, set, apps, displayName) { page = SheetPage.WEATHER_APP }
                     SheetPage.WEATHER_APP -> AppPage(apps, displayName, weatherAppOf(prefs, apps)?.key) {
-                        onSetPrefs(prefs.copy(weatherApp = it.key))
+                        set(prefs.copy(weatherApp = it.key))
                         page = SheetPage.WEATHER
                     }
                 }
@@ -278,6 +320,8 @@ private fun ClockPage(prefs: LamaPrefs, onSet: (LamaPrefs) -> Unit) = Page {
                 ) {
                     ClockFace(
                         preset.layout, preset.font, preset.tint, now, true, MaterialTheme.colorScheme.onSurface,
+                        // Its own color only where it can be read: white digits on a white card
+                        // would be an empty card.
                         baseSizeSp = if (preset.layout == ClockLayout.EMPILEE || preset.layout == ClockLayout.JOUR_COUPE) 34f else 40f,
                     )
                 }
@@ -289,6 +333,7 @@ private fun ClockPage(prefs: LamaPrefs, onSet: (LamaPrefs) -> Unit) = Page {
         { Chips("Forme", ClockLayout.entries, { it.label }, prefs.clockLayout) { onSet(prefs.copy(clockLayout = it)) } },
         { Chips("Police", ClockFont.entries, { it.label }, prefs.clockFont) { onSet(prefs.copy(clockFont = it)) } },
         { Chips("Teinte", ClockTint.entries, { it.label }, prefs.clockTint) { onSet(prefs.copy(clockTint = it)) } },
+        *clockColors(prefs, onSet),
         {
             LiveSlider(
                 "Taille", prefs.clockSizePercent.toFloat(),
@@ -299,17 +344,68 @@ private fun ClockPage(prefs: LamaPrefs, onSet: (LamaPrefs) -> Unit) = Page {
     )
 }
 
+/** Only the colors the chosen tint draws with, so none of them does nothing. */
+private fun clockColors(prefs: LamaPrefs, onSet: (LamaPrefs) -> Unit): Array<@Composable () -> Unit> = buildList<@Composable () -> Unit> {
+    if (prefs.clockTint != ClockTint.COULEUR) {
+        add { ColorChoice("Couleur principale", CLOCK_COLORS, prefs.clockMain) { onSet(prefs.copy(clockMain = it)) } }
+    }
+    if (prefs.clockTint != ClockTint.UNIE) {
+        add { ColorChoice("Deuxième couleur", CLOCK_COLORS, prefs.clockAccent) { onSet(prefs.copy(clockAccent = it)) } }
+    }
+}.toTypedArray()
+
 @Composable
-private fun WeatherPage(
-    prefs: LamaPrefs,
-    onSet: (LamaPrefs) -> Unit,
-    apps: Map<String, AppInfo>,
-    displayName: (AppInfo) -> String,
-    onPickApp: () -> Unit,
-) = Page {
+private fun SecondCityPage(prefs: LamaPrefs, onSet: (LamaPrefs) -> Unit) = Page {
+    Group(
+        {
+            SwitchRow(
+                Icons.Filled.Public, "Afficher à côté de l'heure",
+                prefs.secondCity.ifBlank { "Choisis une ville plus bas" }, prefs.secondOn,
+            ) { onSet(prefs.copy(secondOn = it)) }
+        },
+    )
+    CitySearch(if (prefs.secondCity.isBlank()) "Choisir la ville" else "Changer de ville") { city ->
+        onSet(
+            prefs.copy(
+                secondOn = true, secondCity = city.name, secondZone = city.zone,
+                secondLatitude = city.latitude, secondLongitude = city.longitude,
+            ),
+        )
+        null
+    }
+}
+
+@Composable
+private fun WidgetsPage(ids: List<Int>, onRemove: (Int) -> Unit, onAdd: () -> Unit) = Page {
     val context = LocalContext.current
+    if (ids.isNotEmpty()) {
+        Column(Modifier.padding(bottom = 16.dp)) {
+            ids.forEachIndexed { i, id ->
+                val name = remember(id) {
+                    runCatching { AppWidgetManager.getInstance(context).getAppWidgetInfo(id)?.loadLabel(context.packageManager) }
+                        .getOrNull() ?: "Widget indisponible"
+                }
+                GroupItem(i, ids.size) {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 18.dp, end = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(name, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { onRemove(id) }) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Supprimer $name", tint = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Group({ LinkRow(Icons.Filled.Add, "Ajouter un widget", onClick = onAdd) })
+}
+
+/** Finds a city by name. [onPick] may answer with something to say about it. */
+@Composable
+private fun CitySearch(title: String, onPick: suspend (City) -> String?) {
     val scope = rememberCoroutineScope()
-    val weather by WeatherRepository.weather.collectAsState()
     var query by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -329,6 +425,67 @@ private fun WeatherPage(
             }
             searching = false
         }
+    }
+
+    SectionTitle(title)
+    OutlinedTextField(
+        value = query,
+        onValueChange = { query = it },
+        placeholder = { Text("Nom de la ville") },
+        singleLine = true,
+        shape = RoundedCornerShape(24.dp),
+        trailingIcon = {
+            if (searching) {
+                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+            } else {
+                IconButton(onClick = ::search) { Icon(Icons.Filled.Search, contentDescription = "Chercher") }
+            }
+        },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { search() }),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+    )
+    message?.let { Text(it, color = quietColor(), modifier = Modifier.padding(start = 8.dp, bottom = 12.dp)) }
+    Column {
+        found.forEachIndexed { i, city ->
+            GroupItem(i, found.size) {
+                LinkRow(Icons.Filled.LocationCity, city.name, city.region) {
+                    found = emptyList()
+                    query = ""
+                    scope.launch { message = onPick(city) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeatherPage(
+    prefs: LamaPrefs,
+    onSet: (LamaPrefs) -> Unit,
+    apps: Map<String, AppInfo>,
+    displayName: (AppInfo) -> String,
+    onPickApp: () -> Unit,
+) = Page {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val weather by WeatherRepository.weather(WeatherRepository.Slot.HERE).collectAsState()
+    var asked by remember { mutableStateOf(false) }
+    var locating by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<String?>(null) }
+
+    suspend fun follow() {
+        locating = true
+        val place = Locator.find(context.applicationContext)
+        locating = false
+        note = if (place == null) "Position introuvable. Vérifie que la localisation du téléphone est activée." else null
+        val next = prefs.copy(weatherOn = true, autoLocation = true)
+        onSet(if (place == null) next else next.at(place))
+        if (place != null) WeatherRepository.refresh(context.applicationContext, next.at(place), force = true)
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        asked = true
+        if (granted) scope.launch { follow() }
     }
 
     val w = weather
@@ -356,54 +513,41 @@ private fun WeatherPage(
     }
     Group(
         { SwitchRow(Icons.Filled.WbSunny, "Afficher la météo", null, prefs.weatherOn) { onSet(prefs.copy(weatherOn = it)) } },
+        {
+            SwitchRow(
+                Icons.Filled.MyLocation, "Position automatique",
+                if (locating) "Recherche en cours" else if (prefs.autoLocation) prefs.city.ifBlank { null } else "Suit l'endroit où tu es",
+                prefs.autoLocation && Locator.allowed(context),
+            ) { on ->
+                when {
+                    !on -> onSet(prefs.copy(autoLocation = false))
+                    Locator.allowed(context) -> scope.launch { follow() }
+                    else -> permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                }
+            }
+        },
         { SwitchRow(null, "Degrés Fahrenheit", null, prefs.fahrenheit) { onSet(prefs.copy(fahrenheit = it)) } },
         {
             val app = weatherAppOf(prefs, apps)
             LinkRow(Icons.Filled.Apps, "Appli ouverte au toucher", app?.let(displayName) ?: "Aucune trouvée", onClick = onPickApp)
         },
     )
-    SectionTitle(if (prefs.hasCity) "Changer de ville" else "Choisir une ville")
-    OutlinedTextField(
-        value = query,
-        onValueChange = { query = it },
-        placeholder = { Text("Nom de la ville") },
-        singleLine = true,
-        shape = RoundedCornerShape(24.dp),
-        trailingIcon = {
-            if (searching) {
-                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-            } else {
-                IconButton(onClick = ::search) { Icon(Icons.Filled.Search, contentDescription = "Chercher") }
-            }
-        },
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { search() }),
-        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-    )
-    message?.let { Text(it, color = quietColor(), modifier = Modifier.padding(start = 8.dp, bottom = 12.dp)) }
-    if (found.isNotEmpty()) {
-        Column {
-            found.forEachIndexed { i, city ->
-                GroupItem(i, found.size) {
-                    LinkRow(Icons.Filled.LocationCity, city.name, city.region) {
-                        val next = prefs.copy(
-                            weatherOn = true, city = city.name, latitude = city.latitude, longitude = city.longitude,
-                        )
-                        onSet(next)
-                        found = emptyList()
-                        query = ""
-                        scope.launch {
-                            if (!WeatherRepository.refresh(context.applicationContext, next, force = true)) {
-                                message = "Ville enregistrée. La météo arrivera dès que la connexion revient."
-                            }
-                        }
-                    }
-                }
-            }
-        }
+    note?.let { Text(it, color = quietColor(), modifier = Modifier.padding(start = 8.dp, bottom = 12.dp)) }
+    if (asked && !Locator.allowed(context)) {
+        Text(
+            "Sans cette autorisation, choisis ta ville à la main. Tu peux la redonner dans les infos de l'appli, Autorisations.",
+            color = quietColor(),
+            modifier = Modifier.padding(start = 8.dp, bottom = 12.dp),
+        )
+    }
+    if (!prefs.autoLocation) CitySearch(if (prefs.hasCity) "Changer de ville" else "Choisir une ville") { city ->
+        val next = prefs.at(city).copy(weatherOn = true)
+        onSet(next)
+        if (WeatherRepository.refresh(context.applicationContext, next, force = true)) null
+        else "Ville enregistrée. La météo arrivera dès que la connexion revient."
     }
     Text(
-        "Prévisions Open-Meteo. Seules les coordonnées de la ville choisie sont envoyées.",
+        "Prévisions Open-Meteo. Seule une position arrondie à environ un kilomètre est envoyée.",
         color = quietColor(),
         fontSize = 13.sp,
         modifier = Modifier.padding(8.dp),

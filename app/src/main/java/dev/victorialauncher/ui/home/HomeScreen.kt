@@ -3,6 +3,9 @@ package dev.victorialauncher.ui.home
 
 import dev.victorialauncher.ui.common.topBarInsets
 import android.os.SystemClock
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import android.widget.Toast
 import androidx.compose.animation.rememberSplineBasedDecay
@@ -15,6 +18,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import dev.victorialauncher.lama.Glide
+import dev.victorialauncher.lama.SearchButton
 import dev.victorialauncher.lama.SearchPull
 import dev.victorialauncher.lama.SearchPullHint
 import kotlin.math.exp
@@ -89,8 +93,8 @@ import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import dev.victorialauncher.lama.MenuRow
+import dev.victorialauncher.lama.MenuGap
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -161,6 +165,7 @@ import dev.victorialauncher.ui.common.NotificationBadge
 import dev.victorialauncher.ui.common.badgeFill
 import dev.victorialauncher.ui.common.notificationBadgeCount
 import dev.victorialauncher.ui.common.swipeForShortcuts
+import dev.victorialauncher.ui.common.AppShortcutItems
 import dev.victorialauncher.ui.common.AppShortcutMenu
 import dev.victorialauncher.ui.common.TouchAnchoredMenu
 import dev.victorialauncher.ui.common.LocalIconConfig
@@ -234,7 +239,10 @@ private fun buildHomeItems(
 }
 
 /** How long the stack has to have been still before a push past its end counts as one. */
-private const val END_PULL_REST_MS = 250L
+private const val END_PULL_REST_MS = 200L
+
+/** A push this soon after the last one is taken for more of the same scrolling. */
+private const val STILL_SCROLLING_MS = 900L
 
 /** A push shorter than this was a flick, however slowly it ended. */
 private const val FLICK_MS = 220L
@@ -340,6 +348,8 @@ fun HomeScreen(
     onPullSearch: () -> Unit,
     /** How far that pull has to go. Nothing opens before it does, however fast the flick. */
     searchPull: SearchPull,
+    /** Whether the favorites end with a button that does the same as that pull. */
+    searchButton: Boolean,
     /** What a push up past the end does when it is not the app list (#194); null for nothing. */
     onSwipeUpAction: (() -> Unit)? = null,
     quickLaunchEnabled: Boolean,
@@ -746,17 +756,25 @@ fun HomeScreen(
             .fillMaxSize()
             .onSizeChanged { viewportHeight = it.height }
             .onGloballyPositioned { rootY = it.positionInWindow().y }
+            // A finger put down on a moving home screen stops it, rather than opening whatever
+            // happened to be going past. Here and not in draggable, which would have to be told
+            // in composition, and the whole screen recomposed as every fling began and ended.
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    if (offsetY.gliding) {
+                        offsetY.set(offsetY.value)
+                        settledAt = SystemClock.uptimeMillis()
+                        down.consume()
+                    }
+                }
+            }
             .draggable(
                 orientation = Orientation.Vertical,
                 enabled = !editMode && liveSlot == null,
-                // A finger put down on a moving home screen stops it, rather than opening
-                // whatever happened to be going past.
-                startDragImmediately = offsetY.gliding,
                 onDragStarted = {
                     rawPullDown = 0f
-                    val wasGliding = offsetY.gliding
                     dragStartedAt = SystemClock.uptimeMillis()
-                    offsetY.set(offsetY.value)
                     pullActionFired = false
                     peekFired = false
                     // A home screen that fits has no end to scroll to, so any push up is one.
@@ -764,7 +782,7 @@ fun HomeScreen(
                     endPullAllowed = searchPull != SearchPull.OFF &&
                         (swipeUpOpensAppList || onSwipeUpAction != null) &&
                         offsetY.value <= minOffset + 2f &&
-                        (minOffset == 0f || (rested && !wasGliding))
+                        (minOffset == 0f || rested)
                     endPullReady = false
                 },
                 state = rememberDraggableState { delta ->
@@ -812,7 +830,9 @@ fun HomeScreen(
                         // Let go past the mark, on purpose: not flung, and not on the way back.
                         // A flick is told by its length too: one over in a few frames can end on
                         // a finger that had already slowed down.
-                        val flung = searchPull != SearchPull.FACILE && (
+                        // All of it only just after scrolling, when one swipe too many is likely.
+                        val justScrolled = minOffset != 0f && dragStartedAt - settledAt < STILL_SCROLLING_MS
+                        val flung = justScrolled && searchPull != SearchPull.FACILE && (
                             -velocity / density.density > searchPull.fastestDpPerSecond ||
                                 SystemClock.uptimeMillis() - dragStartedAt < FLICK_MS
                             )
@@ -1456,13 +1476,16 @@ fun HomeScreen(
             }
             }
             // The last favorite comes to rest clear of the gesture bar, under the thumb.
-            if (!editMode) Spacer(Modifier.navigationBarsPadding().height(20.dp))
+            if (!editMode) {
+                if (searchButton && swipeUpOpensAppList) SearchButton(contentColor, onPullSearch)
+                Spacer(Modifier.navigationBarsPadding().height(20.dp))
+            }
         }
         }
 
         SearchPullHint(
             pulled = { (endPull.value / searchPullPx).coerceIn(0f, 1.4f) },
-            ready = endPullReady,
+            ready = { endPullReady },
             label = if (swipeUpOpensAppList) "la recherche" else "l'action",
             modifier = Modifier.align(Alignment.BottomCenter),
         )
@@ -1662,13 +1685,20 @@ private fun FavoriteRow(
 
         AppShortcutMenu(app, shortcutMenu, labelSizeSp) { shortcutMenu = false }
 
-        TouchAnchoredMenu(expanded = menuExpanded, offset = menuOffset, onDismissRequest = onDismissMenu) {
-            DropdownMenuItem(
+        TouchAnchoredMenu(
+            expanded = menuExpanded,
+            offset = menuOffset,
+            onDismissRequest = onDismissMenu,
+            title = label,
+            icon = { AppIcon(app, 44) },
+        ) {
+            if (app.kind == EntryKind.APP) AppShortcutItems(app, menuExpanded, labelSizeSp, onDismissMenu)
+            MenuRow(
                 text = { Text(stringResource(R.string.action_move_to_folder)) },
                 leadingIcon = { Icon(Icons.Filled.Folder, contentDescription = null) },
                 onClick = onMoveToFolder,
             )
-            DropdownMenuItem(
+            MenuRow(
                 text = { Text(stringResource(R.string.action_edit_layout)) },
                 leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                 onClick = onEditLayout,
@@ -1677,7 +1707,7 @@ private fun FavoriteRow(
             // something else — a shortcut, the private space — would send the system looking
             // for a package that is not there.
             if (app.kind == EntryKind.APP) {
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.action_app_info)) },
                     leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) },
                     onClick = onAppInfo,
@@ -1686,39 +1716,39 @@ private fun FavoriteRow(
             // Distinct from Remove below, which only takes it off the home screen: this hands
             // it back to the app that pinned it, and it leaves the launcher entirely.
             if (app.kind == EntryKind.SHORTCUT) {
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.action_remove_shortcut)) },
                     leadingIcon = { Icon(Icons.Filled.LinkOff, contentDescription = null) },
                     onClick = onUnpin,
                 )
             }
             onKeep?.let { keep ->
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.action_keep_on_home)) },
                     leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null) },
                     onClick = keep,
                 )
             }
             onShowOnlyWhen?.let { show ->
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.action_show_only_when)) },
                     leadingIcon = { Icon(Icons.Filled.Wifi, contentDescription = null) },
                     onClick = show,
                 )
             }
-            DropdownMenuItem(
+            MenuRow(
                 text = { Text(stringResource(R.string.action_remove)) },
                 leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
                 onClick = onRemove,
             )
-            HorizontalDivider()
-            DropdownMenuItem(
+            MenuGap()
+            MenuRow(
                 text = { Text(stringResource(R.string.action_edit_icon_and_name)) },
                 leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
                 onClick = onEditIconName,
             )
-            HorizontalDivider()
-            DropdownMenuItem(
+            MenuGap()
+            MenuRow(
                 text = { Text(stringResource(R.string.action_open_settings)) },
                 leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
                 onClick = onOpenSettings,
@@ -1751,22 +1781,22 @@ private fun FolderWidgetBlock(
                 menuExpanded = true
             })
             TouchAnchoredMenu(expanded = menuExpanded, offset = menuOffset, onDismissRequest = { menuExpanded = false }) {
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.handle_widget_height)) },
                     leadingIcon = { Icon(Icons.Filled.Height, contentDescription = null) },
                     onClick = { menuExpanded = false; resizing = true },
                 )
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.widget_change_settings)) },
                     leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
                     onClick = { menuExpanded = false; actions.onWidgetSettings(widget.id) },
                 )
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.action_app_info)) },
                     leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) },
                     onClick = { menuExpanded = false; actions.onAppInfo(widget.id) },
                 )
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.widget_remove_this)) },
                     leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
                     onClick = { menuExpanded = false; actions.onRemoveFolderWidget(folderId, widget.id) },
@@ -1927,64 +1957,64 @@ private fun FolderRow(
             )
             }
 
-            TouchAnchoredMenu(expanded = menuExpanded, offset = menuOffset, onDismissRequest = onDismissMenu) {
-                DropdownMenuItem(
+            TouchAnchoredMenu(expanded = menuExpanded, offset = menuOffset, onDismissRequest = onDismissMenu, title = folder.name) {
+                MenuRow(
                     text = { Text(stringResource(R.string.home_folder_choose_apps)) },
                     leadingIcon = { Icon(Icons.Filled.Checklist, contentDescription = null) },
                     onClick = onManage,
                 )
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.widget_add)) },
                     leadingIcon = { Icon(Icons.Filled.Widgets, contentDescription = null) },
                     onClick = { onDismissMenu(); widgetActions.onAddWidgetToFolder(folder.id) },
                 )
-                DropdownMenuItem(
+                MenuRow(
                     text = {
                         Text(stringResource(if (folder.nowPlaying) R.string.folder_remove_now_playing else R.string.folder_add_now_playing))
                     },
                     leadingIcon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
                     onClick = { onDismissMenu(); widgetActions.onSetFolderNowPlaying(folder.id, !folder.nowPlaying) },
                 )
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.action_edit_icon_and_name)) },
                     leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                     onClick = onEdit,
                 )
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.action_edit_layout)) },
                     leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
                     onClick = onEditLayout,
                 )
                 onMoveToFolder?.let { move ->
-                    DropdownMenuItem(
+                    MenuRow(
                         text = { Text(stringResource(R.string.home_folder_move_to_folder)) },
                         leadingIcon = { Icon(Icons.Filled.Folder, contentDescription = null) },
                         onClick = { onDismissMenu(); move() },
                     )
                 }
                 onMoveToHome?.let { move ->
-                    DropdownMenuItem(
+                    MenuRow(
                         text = { Text(stringResource(R.string.home_folder_move_to_home)) },
                         leadingIcon = { Icon(Icons.Filled.Home, contentDescription = null) },
                         onClick = { onDismissMenu(); move() },
                     )
                 }
                 onShowOnlyWhen?.let { show ->
-                    DropdownMenuItem(
+                    MenuRow(
                         text = { Text(stringResource(R.string.action_show_only_when)) },
                         leadingIcon = { Icon(Icons.Filled.Wifi, contentDescription = null) },
                         onClick = show,
                     )
                 }
-                HorizontalDivider()
+                MenuGap()
                 onRemoveFromHome?.let { remove ->
-                    DropdownMenuItem(
+                    MenuRow(
                         text = { Text(stringResource(R.string.folder_remove_from_home)) },
                         leadingIcon = { Icon(Icons.Filled.StarBorder, contentDescription = null) },
                         onClick = remove,
                     )
                 }
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.home_folder_delete)) },
                     leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
                     onClick = onDelete,
@@ -2091,48 +2121,50 @@ private fun FolderRow(
                         expanded = memberMenuFor == member.key,
                         offset = memberMenuOffset,
                         onDismissRequest = { memberMenuFor = null },
+                        title = member.label,
+                        icon = { AppIcon(member, 44) },
                     ) {
                         // A folder member is an app like any other row, so it offers what the
                         // app publishes the same way the rows outside a folder do.
                         if (member.kind == EntryKind.APP) {
-                            DropdownMenuItem(
+                            MenuRow(
                                 text = { Text(stringResource(R.string.action_app_info)) },
                                 leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) },
                                 onClick = { memberMenuFor = null; onMemberAppInfo(member) },
                             )
                         }
                         if (member.kind == EntryKind.SHORTCUT) {
-                            DropdownMenuItem(
+                            MenuRow(
                                 text = { Text(stringResource(R.string.action_remove_shortcut)) },
                                 leadingIcon = { Icon(Icons.Filled.LinkOff, contentDescription = null) },
                                 onClick = { memberMenuFor = null; onMemberUnpin(member) },
                             )
                         }
-                        DropdownMenuItem(
+                        MenuRow(
                             text = { Text(stringResource(R.string.action_edit_icon_and_name)) },
                             leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
                             onClick = { memberMenuFor = null; onMemberEditIconName(member) },
                         )
-                        DropdownMenuItem(
+                        MenuRow(
                             text = { Text(stringResource(R.string.home_folder_choose_apps)) },
                             leadingIcon = { Icon(Icons.Filled.Checklist, contentDescription = null) },
                             onClick = { memberMenuFor = null; onManage() },
                         )
                         onMoveMember?.let { move ->
-                            DropdownMenuItem(
+                            MenuRow(
                                 text = { Text(stringResource(R.string.action_move_to_folder)) },
                                 leadingIcon = { Icon(Icons.Filled.Folder, contentDescription = null) },
                                 onClick = { memberMenuFor = null; move(member) },
                             )
                         }
-                        HorizontalDivider()
-                        DropdownMenuItem(
+                        MenuGap()
+                        MenuRow(
                             text = { Text(stringResource(R.string.home_folder_remove_app)) },
                             leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
                             onClick = { memberMenuFor = null; onRemoveApp(member) },
                         )
-                        HorizontalDivider()
-                        DropdownMenuItem(
+                        MenuGap()
+                        MenuRow(
                             text = { Text(stringResource(R.string.action_open_settings)) },
                             leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
                             onClick = { memberMenuFor = null; onOpenSettings() },
@@ -2229,12 +2261,12 @@ private fun NowPlayingBlock(
             )
         }
         TouchAnchoredMenu(expanded = menuExpanded, offset = menuOffset, onDismissRequest = onDismissMenu) {
-            DropdownMenuItem(
+            MenuRow(
                 text = { Text(stringResource(R.string.action_edit_layout)) },
                 leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                 onClick = onEditLayout,
             )
-            DropdownMenuItem(
+            MenuRow(
                 text = { Text(stringResource(R.string.action_open_settings)) },
                 leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
                 onClick = onOpenSettings,

@@ -12,13 +12,16 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 enum class SearchPull(
     val label: String,
     val distanceDp: Int,
-    /** Let go faster than this and it was a flick, one more swipe than the list had left. */
+    /**
+     * Right after scrolling, let go faster than this and it was a flick: one more swipe than the
+     * list had left. Once the screen has been still for a moment, a flick is as good as a pull.
+     */
     val fastestDpPerSecond: Int,
 ) {
-    FACILE("Facile", 80, Int.MAX_VALUE),
-    NORMAL("Normal", 110, 450),
-    FERME("Ferme", 170, 450),
-    OFF("Désactivé", 110, 0),
+    FACILE("Facile", 52, Int.MAX_VALUE),
+    NORMAL("Normal", 72, 450),
+    FERME("Ferme", 140, 450),
+    OFF("Désactivé", 72, 0),
 }
 
 /** What LamaLauncher adds to Victoria's settings, kept in the same store so backups carry it. */
@@ -38,8 +41,21 @@ data class LamaPrefs(
     val folderGrid: Boolean = true,
     val fullScreenList: Boolean = true,
     val searchPull: SearchPull = SearchPull.NORMAL,
+    val themeMode: ThemeMode = ThemeMode.SYSTEME,
+    val accent: Int = AUTO_COLOR,
+    val clockMain: Int = AUTO_COLOR,
+    val clockAccent: Int = AUTO_COLOR,
+    val autoLocation: Boolean = false,
+    val secondOn: Boolean = false,
+    val secondCity: String = "",
+    val secondLatitude: Float = 0f,
+    val secondLongitude: Float = 0f,
+    val secondZone: String = "",
+    val searchButton: Boolean = true,
+    val phantomClockGone: Boolean = false,
 ) {
     val hasCity: Boolean get() = city.isNotBlank()
+    val hasSecond: Boolean get() = secondOn && secondCity.isNotBlank()
 
     fun write(to: MutablePreferences) {
         to[CLOCK_ON] = clockOn
@@ -56,6 +72,18 @@ data class LamaPrefs(
         to[FOLDER_GRID] = folderGrid
         to[FULL_SCREEN_LIST] = fullScreenList
         to[SEARCH_PULL] = searchPull.name
+        to[THEME_MODE] = themeMode.name
+        to[ACCENT] = accent
+        to[CLOCK_MAIN] = clockMain
+        to[CLOCK_ACCENT] = clockAccent
+        to[AUTO_LOCATION] = autoLocation
+        to[SECOND_ON] = secondOn
+        to[SECOND_CITY] = secondCity
+        to[SECOND_LATITUDE] = secondLatitude
+        to[SECOND_LONGITUDE] = secondLongitude
+        to[SECOND_ZONE] = secondZone
+        to[SEARCH_BUTTON] = searchButton
+        to[PHANTOM_CLOCK_GONE] = phantomClockGone
     }
 
     companion object {
@@ -75,6 +103,18 @@ data class LamaPrefs(
         private val FOLDER_GRID = booleanPreferencesKey("lama_folder_grid")
         private val FULL_SCREEN_LIST = booleanPreferencesKey("lama_full_screen_list")
         private val SEARCH_PULL = stringPreferencesKey("lama_search_pull")
+        private val THEME_MODE = stringPreferencesKey("lama_theme_mode")
+        private val ACCENT = intPreferencesKey("lama_accent")
+        private val CLOCK_MAIN = intPreferencesKey("lama_clock_main")
+        private val CLOCK_ACCENT = intPreferencesKey("lama_clock_accent")
+        private val AUTO_LOCATION = booleanPreferencesKey("lama_auto_location")
+        private val SECOND_ON = booleanPreferencesKey("lama_second_on")
+        private val SECOND_CITY = stringPreferencesKey("lama_second_city")
+        private val SECOND_LATITUDE = floatPreferencesKey("lama_second_latitude")
+        private val SECOND_LONGITUDE = floatPreferencesKey("lama_second_longitude")
+        private val SECOND_ZONE = stringPreferencesKey("lama_second_zone")
+        private val SEARCH_BUTTON = booleanPreferencesKey("lama_search_button")
+        private val PHANTOM_CLOCK_GONE = booleanPreferencesKey("lama_phantom_clock_gone")
 
         fun read(from: Preferences): LamaPrefs {
             val base = LamaPrefs()
@@ -92,6 +132,18 @@ data class LamaPrefs(
                 weatherApp = from[WEATHER_APP] ?: base.weatherApp,
                 folderGrid = from[FOLDER_GRID] ?: base.folderGrid,
                 fullScreenList = from[FULL_SCREEN_LIST] ?: base.fullScreenList,
+                themeMode = ThemeMode.entries.firstOrNull { it.name == from[THEME_MODE] } ?: base.themeMode,
+                accent = from[ACCENT] ?: base.accent,
+                clockMain = from[CLOCK_MAIN] ?: base.clockMain,
+                clockAccent = from[CLOCK_ACCENT] ?: base.clockAccent,
+                autoLocation = from[AUTO_LOCATION] ?: base.autoLocation,
+                secondOn = from[SECOND_ON] ?: base.secondOn,
+                secondCity = from[SECOND_CITY] ?: base.secondCity,
+                secondLatitude = from[SECOND_LATITUDE] ?: base.secondLatitude,
+                secondLongitude = from[SECOND_LONGITUDE] ?: base.secondLongitude,
+                secondZone = from[SECOND_ZONE] ?: base.secondZone,
+                searchButton = from[SEARCH_BUTTON] ?: base.searchButton,
+                phantomClockGone = from[PHANTOM_CLOCK_GONE] ?: base.phantomClockGone,
                 searchPull = SearchPull.entries.firstOrNull { it.name == from[SEARCH_PULL] } ?: base.searchPull,
             )
         }

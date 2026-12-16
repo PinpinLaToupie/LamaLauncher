@@ -37,8 +37,8 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import dev.victorialauncher.lama.MenuRow
+import dev.victorialauncher.lama.MenuGap
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -257,30 +257,30 @@ fun WidgetSlot(
         TouchAnchoredMenu(expanded = menuExpanded, offset = menuOffset, onDismissRequest = { menuExpanded = false }) {
             val id = menuForId
             if (id > 0) {
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.action_app_info)) },
                     leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) },
                     onClick = { menuExpanded = false; actions.onAppInfo(id) },
                 )
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.action_edit_layout)) },
                     leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                     onClick = { menuExpanded = false; onEditLayout() },
                 )
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.widget_change_settings)) },
                     leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
                     onClick = { menuExpanded = false; actions.onWidgetSettings(id) },
                 )
                 onPlaceAlone?.let { place ->
-                    DropdownMenuItem(
+                    MenuRow(
                         text = { Text(stringResource(R.string.widget_place_alone)) },
                         leadingIcon = { Icon(Icons.Filled.OpenWith, contentDescription = null) },
                         onClick = { menuExpanded = false; place(id) },
                     )
                 }
                 onPlaceWithOthers?.let { place ->
-                    DropdownMenuItem(
+                    MenuRow(
                         text = { Text(stringResource(R.string.widget_place_with_others)) },
                         leadingIcon = { Icon(Icons.Filled.OpenWith, contentDescription = null) },
                         onClick = { menuExpanded = false; place(id) },
@@ -288,7 +288,7 @@ fun WidgetSlot(
                 }
                 val index = widgetIds.indexOf(id)
                 if (reorderable && index > 0) {
-                    DropdownMenuItem(
+                    MenuRow(
                         text = { Text(stringResource(if (stacked) R.string.widget_move_up else R.string.widget_move_left)) },
                         leadingIcon = {
                             Icon(
@@ -300,7 +300,7 @@ fun WidgetSlot(
                     )
                 }
                 if (reorderable && index >= 0 && index < widgetIds.lastIndex) {
-                    DropdownMenuItem(
+                    MenuRow(
                         text = { Text(stringResource(if (stacked) R.string.widget_move_down else R.string.widget_move_right)) },
                         leadingIcon = {
                             Icon(
@@ -311,30 +311,30 @@ fun WidgetSlot(
                         onClick = { menuExpanded = false; actions.onSwapWidgets(id, widgetIds[index + 1]) },
                     )
                 }
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.widget_add_another)) },
                     leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
                     onClick = { menuExpanded = false; actions.onAddWidget() },
                 )
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.widget_remove_this)) },
                     leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
                     onClick = { menuExpanded = false; actions.onRemoveWidget(id) },
                 )
             } else {
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.widget_add)) },
                     leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
                     onClick = { menuExpanded = false; actions.onAddWidget() },
                 )
-                DropdownMenuItem(
+                MenuRow(
                     text = { Text(stringResource(R.string.action_edit_layout)) },
                     leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                     onClick = { menuExpanded = false; onEditLayout() },
                 )
             }
-            HorizontalDivider()
-            DropdownMenuItem(
+            MenuGap()
+            MenuRow(
                 text = { Text(stringResource(R.string.action_open_settings)) },
                 leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
                 onClick = { menuExpanded = false; actions.onOpenSettings() },

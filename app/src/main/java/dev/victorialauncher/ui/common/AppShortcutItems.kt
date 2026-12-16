@@ -4,8 +4,8 @@ package dev.victorialauncher.ui.common
 import android.content.pm.ShortcutInfo
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import dev.victorialauncher.lama.ActionSheet
+import dev.victorialauncher.lama.MenuRow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
@@ -78,7 +78,7 @@ fun AppShortcutItems(
                     ?.asImageBitmap()
             }.getOrNull()
         }
-        DropdownMenuItem(
+        MenuRow(
             text = { Text(label, fontSize = labelSizeSp.sp) },
             leadingIcon = icon?.let {
                 { Image(bitmap = it, contentDescription = null, modifier = Modifier.size(iconDp)) }
@@ -167,7 +167,7 @@ private const val SWIPE_THRESHOLD_PX = 90f
  */
 @Composable
 fun AppShortcutMenu(app: AppInfo, expanded: Boolean, labelSizeSp: Int, onDismiss: () -> Unit) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    ActionSheet(expanded = expanded, onDismissRequest = onDismiss) {
         AppShortcutItems(app, expanded, labelSizeSp) { onDismiss() }
     }
 }

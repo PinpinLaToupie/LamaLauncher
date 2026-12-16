@@ -919,6 +919,7 @@ fun HomeRoute(
                     else -> { { runGestureAction(action) } }
                 },
                 searchPull = lama.searchPull,
+                searchButton = lama.searchButton,
                 onPullSearch = {
                     appListVisible = true
                     scope.launch {
@@ -928,9 +929,9 @@ fun HomeRoute(
                         var asked = !settings.swipeUpOpensSearch
                         openAnim.animateTo(
                             targetValue = openDistancePx,
-                            animationSpec = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium),
+                            animationSpec = tween(220, easing = LinearOutSlowInEasing),
                         ) {
-                            if (!asked && value >= openDistancePx * 0.8f) {
+                            if (!asked && value >= openDistancePx * 0.85f) {
                                 asked = true
                                 searchFocusTick++
                             }
@@ -981,6 +982,7 @@ fun HomeRoute(
                         alignment = settings.alignment,
                         onLaunch = { launchEntry(it) },
                         onOpenSheet = { sheet = it },
+                        onLocated = { place -> scope.launch { app.prefs.updateLama { it.at(place) } } },
                         modifier = Modifier.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility),
                     )
                 },
@@ -1160,7 +1162,9 @@ fun HomeRoute(
             LamaSheet(
                 start = page,
                 prefs = lama,
-                onSetPrefs = { scope.launch { app.prefs.setLama(it) } },
+                onSetPrefs = { change -> scope.launch { app.prefs.updateLama(change) } },
+                widgetIds = widgetIds,
+                onRemoveWidget = { widgetActions.onRemoveWidget(it) },
                 look = LookValues(
                     iconSizeDp = settings.iconSizeDp,
                     labelSizeSp = settings.labelSizeSp,
