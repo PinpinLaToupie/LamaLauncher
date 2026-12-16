@@ -662,7 +662,7 @@ class Prefs(private val context: Context) {
     }.distinctUntilChanged()
 
     val scrubStyle: Flow<ScrubStyle> = data.map {
-        runCatching { ScrubStyle.valueOf(it[Keys.SCRUB_STYLE] ?: ScrubStyle.BELL.name) }.getOrDefault(ScrubStyle.BELL)
+        runCatching { ScrubStyle.valueOf(it[Keys.SCRUB_STYLE] ?: ScrubStyle.RIPPLE.name) }.getOrDefault(ScrubStyle.BELL)
     }.distinctUntilChanged()
 
     val scrubBubbleShape: Flow<ScrubBubbleShape> = data.map {
@@ -693,7 +693,7 @@ class Prefs(private val context: Context) {
      */
     val azStripVisibility: Flow<AzStripVisibility> = data.map { pref ->
         pref[Keys.AZ_STRIP_VISIBILITY]?.let { runCatching { AzStripVisibility.valueOf(it) }.getOrNull() }
-            ?: if (pref[Keys.ALWAYS_SHOW_AZ] == true) AzStripVisibility.ALWAYS else AzStripVisibility.NEVER
+            ?: if (pref[Keys.ALWAYS_SHOW_AZ] != false) AzStripVisibility.ALWAYS else AzStripVisibility.NEVER
     }.distinctUntilChanged()
 
     /** The A-Z strip inside the app list; the edge gesture still works without it. */
@@ -764,7 +764,7 @@ class Prefs(private val context: Context) {
         data.map { it[Keys.SWIPE_UP_OPENS_LIST] ?: true }.distinctUntilChanged()
 
     val appListSearchEnabled: Flow<Boolean> =
-        data.map { it[Keys.APPLIST_SEARCH_ENABLED] ?: false }.distinctUntilChanged()
+        data.map { it[Keys.APPLIST_SEARCH_ENABLED] ?: true }.distinctUntilChanged()
 
     /** Within thumb reach on a tall phone, rather than up by the status bar. */
     val appListSearchBottom: Flow<Boolean> =
@@ -779,7 +779,7 @@ class Prefs(private val context: Context) {
         data.map { it[Keys.APPLIST_SEARCH_HIDDEN] ?: false }.distinctUntilChanged()
 
     /** Orders each letter's apps by how often they were opened from here, rather than by name. */
-    val sortByUsage: Flow<Boolean> = data.map { it[Keys.SORT_BY_USAGE] ?: false }.distinctUntilChanged()
+    val sortByUsage: Flow<Boolean> = data.map { it[Keys.SORT_BY_USAGE] ?: true }.distinctUntilChanged()
 
     /** List the apps by the color of their icons, with a color strip in place of A-Z. */
     val sortByIconColor: Flow<Boolean> =
@@ -935,7 +935,7 @@ class Prefs(private val context: Context) {
      * the edge, a strip down the whole side is in the way of the widget.
      */
     val edgeZoneBandOnly: Flow<Boolean> =
-        data.map { it[Keys.EDGE_ZONE_BAND_ONLY] ?: false }.distinctUntilChanged()
+        data.map { it[Keys.EDGE_ZONE_BAND_ONLY] ?: true }.distinctUntilChanged()
 
     /**
      * Whether a search that matches no app offers to hand the words to the browser.
@@ -944,7 +944,7 @@ class Prefs(private val context: Context) {
      * launcher does not reach a search engine because you stopped typing.
      */
     val webSearchFallback: Flow<Boolean> =
-        data.map { it[Keys.WEB_SEARCH_FALLBACK] ?: false }.distinctUntilChanged()
+        data.map { it[Keys.WEB_SEARCH_FALLBACK] ?: true }.distinctUntilChanged()
 
     /** Whether swiping up puts the cursor in the search box rather than only opening the list. */
     val swipeUpOpensSearch: Flow<Boolean> =
@@ -961,11 +961,11 @@ class Prefs(private val context: Context) {
 
     /** Whether folders also appear in the app list, filed under their own names (#126). */
     val foldersInAppList: Flow<Boolean> =
-        data.map { it[Keys.FOLDERS_IN_APP_LIST] ?: false }.distinctUntilChanged()
+        data.map { it[Keys.FOLDERS_IN_APP_LIST] ?: true }.distinctUntilChanged()
 
     /** Whether those folders get a section of their own above the letters (#178). */
     val foldersAtTop: Flow<Boolean> =
-        data.map { it[Keys.FOLDERS_AT_TOP] ?: false }.distinctUntilChanged()
+        data.map { it[Keys.FOLDERS_AT_TOP] ?: true }.distinctUntilChanged()
 
     /** Whether an app in a listed folder is left out from under its own letter (#176). */
     val hideFolderApps: Flow<Boolean> =

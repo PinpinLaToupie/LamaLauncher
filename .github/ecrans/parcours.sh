@@ -36,4 +36,6 @@ go "Exporter les paramètres"; shot 03-export 3
 go "Enregistrer"; go "Save"; shot 04-enregistre 2
 adb shell 'ls -l /sdcard/Download /sdcard/Documents /sdcard' | grep -i json
 F=$(adb shell 'find /sdcard -name "LamaLauncher-sauvegarde*.json" | head -1' | tr -d '\r'); adb shell cat "$F" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("SAUVEGARDE VALIDE", d["app"], len(d["values"]))'
+adb shell pm clear $P; adb shell input keyevent KEYCODE_HOME; sleep 6; shot 05-remise-a-zero 1
+adb shell input keyevent KEYCODE_BACK; sleep 2; go Rechercher; shot 06-recherche-sans-reglage 3
 echo "--- crash"; adb logcat -d -b crash | tail -60
