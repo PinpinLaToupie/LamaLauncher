@@ -804,8 +804,9 @@ fun HomeScreen(
 
                     val wasPulling = endPull.value > 0f
                     if (wasPulling) {
-                        // Let go past the mark, and not while on the way back down.
-                        if (endPullReady && velocity < 600f) {
+                        // Let go past the mark, on purpose: not flung, and not on the way back.
+                        val flung = -velocity / density.density > searchPull.fastestDpPerSecond
+                        if (endPullReady && velocity < 600f && !flung) {
                             if (swipeUpOpensAppList) onPullSearch() else onSwipeUpAction?.invoke()
                         }
                         endPullReady = false

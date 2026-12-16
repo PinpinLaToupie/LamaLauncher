@@ -9,10 +9,16 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 
 /** How far a push past the end of the favorites has to go before letting go opens the search. */
-enum class SearchPull(val label: String, val distanceDp: Int) {
-    NORMAL("Normal", 110),
-    FERME("Ferme", 170),
-    OFF("Désactivé", 110),
+enum class SearchPull(
+    val label: String,
+    val distanceDp: Int,
+    /** Let go faster than this and it was a flick, one more swipe than the list had left. */
+    val fastestDpPerSecond: Int,
+) {
+    FACILE("Facile", 80, Int.MAX_VALUE),
+    NORMAL("Normal", 110, 450),
+    FERME("Ferme", 170, 450),
+    OFF("Désactivé", 110, 0),
 }
 
 /** What LamaLauncher adds to Victoria's settings, kept in the same store so backups carry it. */
