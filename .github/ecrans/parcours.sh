@@ -18,7 +18,8 @@ D=/data/data/$P; U=$(adb shell stat -c %u $D | tr -d '\r')
 adb shell "mkdir -p $D/files/datastore && cp /data/local/tmp/prefs.pb $D/files/datastore/victoria_prefs.preferences_pb && chown -R $U:$U $D/files && restorecon -R $D/files"
 adb shell cmd package compile -m speed -f $P
 adb shell pm grant $P android.permission.ACCESS_COARSE_LOCATION
-adb emu geo fix -0.58 44.84
+adb shell appops set shell android:mock_location allow
+for q in network fused gps; do adb shell cmd location providers add-test-provider $q; adb shell cmd location providers set-test-provider-enabled $q true; adb shell cmd location providers set-test-provider-location $q --location 44.84,-0.58; done
 adb shell cmd locale set-app-locales $P --locales fr-FR
 adb shell am force-stop $P
 adb shell cmd package set-home-activity $P/dev.victorialauncher.MainActivity
@@ -27,22 +28,17 @@ adb shell input keyevent KEYCODE_HOME
 shot 01-accueil 12
 X=960;  T=1006; B=2200          # the strip: 43 % to 94 % of 2340
 lp() { swipe $1 $2 $1 $2 900; sleep 2; }
-lp 300 480; shot 02-menu-appli 1
-adb shell input keyevent KEYCODE_BACK; sleep 1
 lp 850 1300; shot 03-volet 1
 swipe 500 1900 500 700 250; sleep 2; shot 04-volet-plein 1
 Y() { adb exec-out uiautomator dump /dev/tty | grep -o "text=\"$1\"[^>]*bounds=\"[^\"]*\"" | head -1 | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/'; }
 go() { set -- $(Y "$1"); [ -n "$4" ] && adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 2; }
 go Couleurs; shot 05-couleurs 1
-adb shell input tap 190 190; shot 06-couleur-choisie 2
-adb shell input keyevent KEYCODE_BACK; sleep 1; go "Deuxième ville"; shot 07-deuxieme-ville 1
+adb shell input tap 348 227; sleep 1; go Sombre; shot 06-orange-sombre 2
 adb shell input keyevent KEYCODE_BACK; sleep 1; go "Météo"; shot 08-meteo 1
 go "Position automatique"; sleep 6; shot 09-meteo-auto 1
-adb shell input keyevent KEYCODE_BACK; sleep 1; go Widgets; shot 10-widgets 1
+adb shell input keyevent KEYCODE_BACK; sleep 1
 adb shell input keyevent KEYCODE_HOME; shot 11-accueil 2
-for k in 1 2 3 4 5 6; do swipe 600 2000 600 500 110; sleep 1; done; shot 12-six-balayages 1
-swipe 600 1900 600 1300 130; shot 13-balayage-apres-pause 2
 adb shell input keyevent KEYCODE_HOME; sleep 2
 me DOWN 960 1020; me MOVE 960 1030; me MOVE 960 1060; sleep 1; me UP 960 1060; sleep 1
-lp 250 400; shot 14-menu-dossier 1
+lp 250 540; shot 14-menu-dossier 1
 echo "--- crash"; adb logcat -d -b crash | tail -60

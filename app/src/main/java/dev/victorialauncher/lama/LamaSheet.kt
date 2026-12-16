@@ -517,7 +517,7 @@ private fun WeatherPage(
             SwitchRow(
                 Icons.Filled.MyLocation, "Position automatique",
                 if (locating) "Recherche en cours" else if (prefs.autoLocation) prefs.city.ifBlank { null } else "Suit l'endroit où tu es",
-                prefs.autoLocation && Locator.allowed(context),
+                locating || (prefs.autoLocation && Locator.allowed(context)),
             ) { on ->
                 when {
                     !on -> onSet(prefs.copy(autoLocation = false))

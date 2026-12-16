@@ -43,7 +43,7 @@ prefs = {
     "scrub_bubble_shape": "CIRCLE", "scrub_reach_percent": 90, "section_top_percent": 40,
     "folders_in_app_list": True, "folders_at_top": True, "swipe_up_opens_search": True,
     "applist_search_enabled": True, "dim_home_alpha": 0.0, "dim_wallpaper_alpha": 0.25,
-    "lama_clock_layout": "CHEVAUCHEE", "lama_clock_font": "BULLE", "lama_clock_tint": "DEUX_TONS",
+    "lama_clock_size": 150, "lama_clock_layout": "CHEVAUCHEE", "lama_clock_font": "BULLE", "lama_clock_tint": "DEUX_TONS",
     "lama_second_on": True, "lama_second_city": "Sydney", "lama_second_zone": "Australia/Sydney",
     "lama_second_latitude": -33.87, "lama_second_longitude": 151.21,
     "lama_weather_city": "Paris", "lama_weather_latitude": 48.85, "lama_weather_longitude": 2.35,
