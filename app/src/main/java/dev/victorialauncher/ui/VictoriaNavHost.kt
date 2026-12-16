@@ -72,6 +72,9 @@ import dev.victorialauncher.data.QuickLaunchSlot
 import dev.victorialauncher.data.TextColorMode
 import androidx.compose.ui.res.stringResource
 import dev.victorialauncher.R
+import java.util.Locale
+import java.util.Date
+import java.text.SimpleDateFormat
 import kotlinx.coroutines.flow.first
 import dev.victorialauncher.widget.isVictoriaClock
 import androidx.compose.runtime.CompositionLocalProvider
@@ -569,8 +572,14 @@ fun VictoriaNavHost(
             val omittedPrivateSpace = withContext(Dispatchers.IO) {
                 runCatching {
                     val result = app.prefs.exportJson(stripOtherProfiles)
-                    context.contentResolver.openOutputStream(uri)?.use { it.write(result.json.toByteArray()) }
+                    val bytes = result.json.toByteArray()
+                    // "wt" and not the default: saved over a longer file, the default leaves the
+                    // end of the old one behind, and the two together are a backup of neither.
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
                         ?: return@runCatching null
+                    // Read back, since a backup found to be broken on the day it is needed is none.
+                    val written = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    if (written == null || !written.contentEquals(bytes)) return@runCatching null
                     result.omittedPrivateSpace
                 }.getOrNull()
             }
@@ -995,7 +1004,10 @@ fun VictoriaNavHost(
                 onSetDimColor = { scope.launch { app.prefs.setDimColor(it) } },
                 onSetAllowRotation = { scope.launch { app.prefs.setAllowRotation(it) } },
                 onSetShortcutSwipe = { scope.launch { app.prefs.setShortcutSwipe(it) } },
-                        onExportSettings = { exportLauncher.launch("victoria-launcher-settings.json") },
+                        onExportSettings = { 
+                            val day = SimpleDateFormat("yyyy-MM-dd-HH'h'mm", Locale.US).format(Date())
+                            exportLauncher.launch("LamaLauncher-sauvegarde-$day.json")
+                         },
                 onImportSettings = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
                 onSetIconShape = { scope.launch { app.prefs.setIconShape(it); clearIconCache() } },
                 onSetThemedIcons = { scope.launch { app.prefs.setThemedIcons(it); clearIconCache() } },
