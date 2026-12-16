@@ -945,7 +945,7 @@ class Prefs(private val context: Context) {
 
     /** Whether swiping up puts the cursor in the search box rather than only opening the list. */
     val swipeUpOpensSearch: Flow<Boolean> =
-        data.map { it[Keys.SWIPE_UP_OPENS_SEARCH] ?: false }.distinctUntilChanged()
+        data.map { it[Keys.SWIPE_UP_OPENS_SEARCH] ?: true }.distinctUntilChanged()
 
     /**
      * Whether the private space's apps get a section of their own below the alphabet.
@@ -998,7 +998,7 @@ class Prefs(private val context: Context) {
      * tapping beside a name.
      */
     val compactTapArea: Flow<Boolean> =
-        data.map { it[Keys.COMPACT_TAP_AREA] ?: false }.distinctUntilChanged()
+        data.map { it[Keys.COMPACT_TAP_AREA] ?: true }.distinctUntilChanged()
 
     /**
      * Whether launcher text carries a shadow, for reading it over a busy wallpaper.
@@ -1042,7 +1042,7 @@ class Prefs(private val context: Context) {
      * letting go anywhere else closes the list.
      */
     val releaseToLaunch: Flow<Boolean> =
-        data.map { it[Keys.RELEASE_TO_LAUNCH] ?: false }.distinctUntilChanged()
+        data.map { it[Keys.RELEASE_TO_LAUNCH] ?: true }.distinctUntilChanged()
 
     /** Whether resting a finger on a letter walks the list on through that letter's apps. */
     val holdScroll: Flow<Boolean> =
@@ -1632,7 +1632,7 @@ class Prefs(private val context: Context) {
      * it always was, so a stored choice from before this means the same thing it did.
      */
     val swipeUpAction: Flow<String?> = data.map { pref ->
-        pref[Keys.SWIPE_UP_ACTION] ?: EntryKeys.APP_LIST.takeIf { pref[Keys.SWIPE_UP_OPENS_LIST] == true }
+        pref[Keys.SWIPE_UP_ACTION] ?: EntryKeys.APP_LIST.takeIf { pref[Keys.SWIPE_UP_OPENS_LIST] != false }
     }.distinctUntilChanged()
 
     /** What pulling down on the home screen does (#225): the notifications unless told otherwise, or null for nothing. */

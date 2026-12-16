@@ -122,7 +122,7 @@ fun HomeHeader(
                 twentyFour = twentyFour,
                 color = contentColor,
                 baseSizeSp = 60f * prefs.clockSizePercent / 100f,
-                modifier = Modifier.press("Alarmes", SheetPage.CLOCK) {
+                modifier = Modifier.press("Alarmes", SheetPage.ROOT) {
                     context.open(Intent(AlarmClock.ACTION_SHOW_ALARMS))
                 },
             )
@@ -143,7 +143,7 @@ fun HomeHeader(
                     color = contentColor,
                     fontSize = 16.sp,
                     modifier = Modifier
-                        .press("Agenda", SheetPage.CLOCK) {
+                        .press("Agenda", SheetPage.ROOT) {
                             val day = CalendarContract.CONTENT_URI.buildUpon()
                                 .appendPath("time").appendPath(now.time.toString()).build()
                             context.open(Intent(Intent.ACTION_VIEW, day))
