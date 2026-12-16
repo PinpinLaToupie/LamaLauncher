@@ -1285,12 +1285,14 @@ fun AppListScreen(
                 .windowInsetsPadding(WindowInsets.imeAnimationTarget)
         ) {
         val context = LocalContext.current
+        var smartFirst by remember { mutableStateOf<(() -> Unit)?>(null) }
         val onSearchGo: () -> Unit = {
             val first = displayModel.rows.filterIsInstance<AppListRow.Entry>().firstOrNull()
             when {
                 first != null -> onLaunch(first.app)
                 copySum(context, query) -> Unit
                 foundFolders.isNotEmpty() -> openFolderId = foundFolders.first().folder.id
+                smartFirst != null -> smartFirst?.invoke()
                 webSearchFallback && displayModel.rows.isEmpty() && query.isNotBlank() ->
                     onWebSearch(query.trim())
             }
@@ -1389,31 +1391,6 @@ fun AppListScreen(
             },
         ) {
             if (searching) item(key = "sum") { SumResult(query, contentColor) }
-            if (searching && webSearchFallback && displayModel.rows.isEmpty()) {
-                item(key = "websearch") {
-                    val term = query.trim()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onWebSearch(term) }
-                            .padding(horizontal = 24.dp, vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Filled.Search,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Spacer(Modifier.width(16.dp))
-                        Text(
-                            stringResource(R.string.applist_search_web, term),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-            }
-
             itemsIndexed(
                 items = displayModel.rows,
                 // The section is part of the key because the same app legitimately appears
@@ -1530,7 +1507,31 @@ fun AppListScreen(
                 )
             }
             if (searching) item(key = "smart") {
-                SmartResults(query, searchContacts, contentColor, onDismiss)
+                SmartResults(query, searchContacts, contentColor, { smartFirst = it }, onDismiss)
+            }
+            if (searching && webSearchFallback && displayModel.rows.isEmpty()) {
+                item(key = "websearch") {
+                    val term = query.trim()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onWebSearch(term) }
+                            .padding(horizontal = 24.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Filled.Search,
+                            contentDescription = null,
+                            tint = contentColor,
+                        )
+                        Spacer(Modifier.width(16.dp))
+                        Text(
+                            stringResource(R.string.applist_search_web, term),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = contentColor,
+                        )
+                    }
+                }
             }
 
             // Settings shortcut, pinned after Z. Optional: it is the one row in a list of

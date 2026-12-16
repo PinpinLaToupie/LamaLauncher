@@ -200,6 +200,8 @@ object Updater {
     private fun read(url: String): String {
         val connection = open(url)
         return try {
+            // No release published yet, which is an answer and not a failure.
+            if (connection.responseCode == 404) return "{}"
             check(connection.responseCode == 200) { "HTTP ${connection.responseCode}" }
             connection.inputStream.bufferedReader().use { it.readText() }
         } finally {

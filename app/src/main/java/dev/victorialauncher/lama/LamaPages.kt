@@ -123,10 +123,8 @@ internal fun ThemesPage(
     val known = (own + BUILT_IN_THEMES).any { it.looksLike(current) }
     if (!known) {
         Group({
-            LinkRow(Icons.Filled.Add, "Enregistrer mon style actuel", "Pour y revenir après avoir essayé les autres") {
-                val taken = own.map { it.name }.toSet()
-                val name = generateSequence(1) { it + 1 }.map { "Mon style $it" }.first { it !in taken }
-                onSet(prefs.copy(themes = themesToJson(listOf(current.copy(name = name)) + own)))
+            LinkRow(Icons.Filled.Add, "Enregistrer mon style actuel", "Fait tout seul quand tu essaies un thème") {
+                onSet(prefs.copy(themes = keepOwn(prefs.themes, current)))
             }
         })
     }

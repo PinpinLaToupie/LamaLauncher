@@ -74,3 +74,12 @@ fun themesFromJson(raw: String): List<LamaTheme> = runCatching {
         }.getOrNull()
     }
 }.getOrDefault(emptyList())
+
+/** [stored] with [style] added under a name of its own, or as it was when that look is there already. */
+fun keepOwn(stored: String, style: LamaTheme): String {
+    val own = themesFromJson(stored)
+    if ((own + BUILT_IN_THEMES).any { it.looksLike(style) }) return stored
+    val taken = own.map { it.name }.toSet()
+    val name = generateSequence(1) { it + 1 }.map { "Mon style $it" }.first { it !in taken }
+    return themesToJson(listOf(style.copy(name = name)) + own)
+}

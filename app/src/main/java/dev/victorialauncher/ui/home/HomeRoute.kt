@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.ui.home
 
+import dev.victorialauncher.lama.keepOwn
 import dev.victorialauncher.lama.swipesToJson
 import dev.victorialauncher.lama.swipesFromJson
 import dev.victorialauncher.lama.rememberNow
@@ -1274,7 +1275,11 @@ fun HomeRoute(
                 theme = LamaTheme.of("", lama, iconLook.shape, iconLook.themed, textFont),
                 onApplyTheme = { theme ->
                     scope.launch {
-                        app.prefs.updateLama { theme.applyTo(it) }
+                        // Colours picked by hand are kept before a theme takes their place.
+                        app.prefs.updateLama { stored ->
+                            val was = LamaTheme.of("", stored, iconLook.shape, iconLook.themed, textFont)
+                            theme.applyTo(stored.copy(themes = keepOwn(stored.themes, was)))
+                        }
                         app.prefs.setIconShape(theme.iconShape)
                         app.prefs.setThemedIcons(theme.themedIcons)
                         // A typeface of your own is not a look's to throw away.

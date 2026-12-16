@@ -32,6 +32,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -149,7 +151,14 @@ fun SumResult(query: String, color: Color) {
 
 /** What a search finds besides apps: people, and screens of the settings. */
 @Composable
-fun SmartResults(query: String, contacts: Boolean, color: Color, onLeave: () -> Unit) {
+fun SmartResults(
+    query: String,
+    contacts: Boolean,
+    color: Color,
+    /** Told what the first result opens, for the keyboard's own key; null when there is none. */
+    onFirst: ((() -> Unit)?) -> Unit,
+    onLeave: () -> Unit,
+) {
     val context = LocalContext.current
     val people by produceState(emptyList<Contact>(), query, contacts) {
         if (!contacts || query.trim().length < 2 || !mayReadContacts(context)) {
@@ -161,12 +170,23 @@ fun SmartResults(query: String, contacts: Boolean, color: Color, onLeave: () -> 
         value = withContext(Dispatchers.IO) { contactsFor(context, query) }
     }
     val settings = settingsFor(query)
+    fun open(person: Contact) {
+        context.go(Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.getLookupUri(person.id, person.lookup)))
+        onLeave()
+    }
+    fun open(setting: PhoneSetting) {
+        context.go(Intent(setting.action))
+        onLeave()
+    }
+    SideEffect {
+        val person = people.firstOrNull()
+        val setting = settings.firstOrNull()
+        onFirst(if (person != null) ({ open(person) }) else if (setting != null) ({ open(setting) }) else null)
+    }
+    DisposableEffect(Unit) { onDispose { onFirst(null) } }
     Column(Modifier.fillMaxWidth()) {
         people.forEach { person ->
-            Result(color, {
-                context.go(Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.getLookupUri(person.id, person.lookup)))
-                onLeave()
-            }) {
+            Result(color, { open(person) }) {
                 Dot(color) { Text(person.name.take(1).uppercase(), color = color, fontSize = 18.sp) }
                 Spacer(Modifier.width(14.dp))
                 Text(
@@ -184,7 +204,7 @@ fun SmartResults(query: String, contacts: Boolean, color: Color, onLeave: () -> 
             }
         }
         settings.forEach { setting ->
-            Result(color, { context.go(Intent(setting.action)); onLeave() }) {
+            Result(color, { open(setting) }) {
                 Dot(color) { Icon(Icons.Filled.Settings, contentDescription = null, tint = color, modifier = Modifier.size(20.dp)) }
                 Spacer(Modifier.width(14.dp))
                 Text(setting.title, color = color, fontSize = 17.sp, modifier = Modifier.weight(1f))

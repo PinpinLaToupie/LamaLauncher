@@ -6,6 +6,7 @@ import dev.victorialauncher.lama.Habits
 import dev.victorialauncher.lama.SwipeTarget
 import dev.victorialauncher.lama.calculate
 import dev.victorialauncher.lama.countdown
+import dev.victorialauncher.lama.keepOwn
 import dev.victorialauncher.lama.parseRelease
 import dev.victorialauncher.lama.settingsFor
 import dev.victorialauncher.lama.swipesFromJson
@@ -47,6 +48,7 @@ class LamaTest {
             {"name":"LamaLauncher-complet.apk","browser_download_url":"https://e/c","size":6}]}"""
         assertEquals("https://e/c", parseRelease(json, 189, "complet")!!.apk)
         assertNull(parseRelease(json, 190, "leger"))
+        assertNull(parseRelease("{}", 1, "leger"))
         assertNull(parseRelease(json, 189, "autre"))
         assertNull(parseRelease(json.replace("lama-190", "v0.99.3"), 1, "leger"))
     }
@@ -84,6 +86,11 @@ class LamaTest {
     fun themesAndSwipesSurviveStorage() {
         assertEquals(BUILT_IN_THEMES, themesFromJson(themesToJson(BUILT_IN_THEMES)))
         assertTrue(themesFromJson("").isEmpty())
+        val mine = BUILT_IN_THEMES.first().copy(clockMain = 0xFF123456.toInt())
+        val kept = keepOwn("", mine)
+        assertEquals("Mon style 1", themesFromJson(kept).single().name)
+        assertEquals(kept, keepOwn(kept, mine))
+        assertEquals("", keepOwn("", BUILT_IN_THEMES[2]))
         val swipes = mapOf("a/b" to SwipeTarget("Maison", shortcut = "home"), "c/d" to SwipeTarget("Waze", app = "w"))
         assertEquals(swipes, swipesFromJson(swipesToJson(swipes)))
     }

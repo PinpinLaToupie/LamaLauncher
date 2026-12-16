@@ -34,16 +34,6 @@ jobs:
             -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
             -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 
-      # Once, to keep a copy of the signing key somewhere it cannot expire. What is printed can
-      # only be read with a private key that is not in this repository.
-      - name: Print the signing key, encrypted
-        run: |
-          keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep SHA256
-          openssl rand -hex 32 > pass
-          openssl enc -aes-256-cbc -pbkdf2 -in ~/.android/debug.keystore -pass file:pass | base64 -w0 | sed 's/^/CLE1 /'; echo
-          openssl pkeyutl -encrypt -pubin -inkey .github/cle-publique.pem -pkeyopt rsa_padding_mode:oaep -in pass | base64 -w0 | sed 's/^/CLE2 /'; echo
-          rm pass
-
       - name: Unit tests
         run: ./gradlew testLegerDebugUnitTest
 
@@ -65,3 +55,17 @@ jobs:
         with:
           name: LamaLauncher-complet
           path: app/build/outputs/apk/complet/release/*.apk
+
+      # What the launcher itself looks at to know a version is ready. Only on request: a build that
+      # has not been looked at must never reach a phone on its own.
+      - name: Publish
+        if: contains(github.event.head_commit.message, '[publier]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)
+          name=$(sed -n 's/.*versionName = ".*-\(lama[0-9]*\)".*/\1/p' app/build.gradle.kts | head -1)
+          mkdir sortie
+          cp app/build/outputs/apk/leger/release/*.apk sortie/LamaLauncher-leger.apk
+          cp app/build/outputs/apk/complet/release/*.apk sortie/LamaLauncher-complet.apk
+          gh release create "lama-$code" sortie/*.apk --target "$GITHUB_SHA" --title "$name" --notes-file .github/nouveautes.md --latest
