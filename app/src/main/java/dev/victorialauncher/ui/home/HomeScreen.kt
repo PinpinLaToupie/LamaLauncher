@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.ui.home
 
+import dev.victorialauncher.lama.LamaNowPlaying
 import androidx.compose.material.icons.filled.Swipe
 import dev.victorialauncher.lama.swipeToOpen
 import dev.victorialauncher.lama.SwipeTarget
@@ -372,6 +373,8 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     /** The settings sheet a long press on the wallpaper brings up. */
     onOpenSheet: () -> Unit,
+    /** Two taps on bare wallpaper; null to leave them alone. */
+    onDoubleTapHome: (() -> Unit)? = null,
     /** The clock and the weather, above everything that can be reordered. */
     header: @Composable () -> Unit,
     /** The last apps opened, after everything else. */
@@ -909,9 +912,10 @@ fun HomeScreen(
             // Rows, the widget and the edge zones all claim their own presses, so the only
             // thing that reaches this is bare wallpaper — which until now was the one part of
             // the home screen that answered nothing at all.
-            .pointerInput(editMode) {
+            .pointerInput(editMode, onDoubleTapHome != null) {
                 if (editMode) return@pointerInput
                 detectTapGestures(
+                    onDoubleTap = if (onDoubleTapHome == null) null else { _: Offset -> onDoubleTapHome() },
                     onLongPress = {
                         HapticUtil.tick(view, hapticsEnabled)
                         onOpenSheet()
@@ -2246,7 +2250,7 @@ private fun NowPlayingBlock(
         contentColor = contentColor,
     )
     Box {
-        NowPlayingWidget(
+        LamaNowPlaying(
             heightDp = heightDp,
             contentColor = contentColor,
             alignment = alignment,

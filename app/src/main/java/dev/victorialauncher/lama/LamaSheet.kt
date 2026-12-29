@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.lama
 
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.ViewWeek
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Contacts
@@ -124,6 +128,13 @@ enum class SheetPage(val title: String, val parent: SheetPage?) {
     WEATHER("Météo", ROOT),
     WEATHER_APP("Appli météo", WEATHER),
     RECENT("Dernières applis", ROOT),
+    USUAL("Rangée du haut", ROOT),
+    USUAL_PIN("Toujours afficher", USUAL),
+    USUAL_BAR("Ne jamais afficher", USUAL),
+    MUSIC("Lecteur de musique", ROOT),
+    MY_WIDGETS("Mes widgets", ROOT),
+    MY_WIDGET("Mon widget", MY_WIDGETS),
+    MY_WIDGET_APP("Ajouter une appli", MY_WIDGET),
     RECENT_PIN("Toujours afficher", RECENT),
     RECENT_BAR("Ne jamais afficher", RECENT),
 }
@@ -171,8 +182,17 @@ fun LamaSheet(
     onEditAlphabet: () -> Unit,
     /** A route of the full settings; the sheet is closed first. */
     onNavigate: (String) -> Unit,
+    /** The widget of your own to open on, when the sheet starts on its page. */
+    startWidget: String?,
+    badges: Boolean,
+    onSetBadges: (Boolean) -> Unit,
+    doubleTap: Boolean,
+    onSetDoubleTap: (Boolean) -> Unit,
+    musicOn: Boolean,
+    onSetMusic: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var widgetId by remember { mutableStateOf(startWidget.orEmpty()) }
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val scope = rememberCoroutineScope()
     var page by remember { mutableStateOf(start) }
@@ -239,7 +259,17 @@ fun LamaSheet(
                                     prefs.agendaOn, Manifest.permission.READ_CALENDAR,
                                 ) { set(prefs.copy(agendaOn = it)) }
                             },
-                            { LinkRow(Icons.Filled.Widgets, "Widgets", if (widgetIds.isEmpty()) "Aucun" else "${widgetIds.size} sur l'accueil") { page = SheetPage.WIDGETS } },
+                            {
+                                val mine = myWidgetsFromJson(prefs.myWidgets).size
+                                LinkRow(Icons.Filled.Dashboard, "Mes widgets", if (mine == 0) "Crée le tien : heure, batterie, note, applis" else "$mine sur l'accueil") { page = SheetPage.MY_WIDGETS }
+                            },
+                            { LinkRow(Icons.Filled.Widgets, "Widgets des applis", if (widgetIds.isEmpty()) "Aucun" else "${widgetIds.size} sur l'accueil") { page = SheetPage.WIDGETS } },
+                        )
+                        Group(
+                            { BadgesRow(badges, onSetBadges) },
+                            { LockRow(doubleTap, onSetDoubleTap) },
+                            { LinkRow(Icons.Filled.MusicNote, "Lecteur de musique", if (!musicOn) "Masqué" else if (prefs.musicFull) "Complet, avec la progression" else "Compact") { page = SheetPage.MUSIC } },
+                            { PreviewsRow(previews, onSetPreviews) },
                         )
                         Group(
                             { LinkRow(Icons.Filled.AutoAwesome, "Thèmes", "Tout le style en un appui") { page = SheetPage.THEMES } },
@@ -261,8 +291,13 @@ fun LamaSheet(
                         )
                         Group(
                             { LinkRow(Icons.Filled.Star, "Favoris", "$favoriteCount sur l'accueil") { leave { onNavigate("favorites") } } },
-                            { Chips("Applis selon le moment", HabitMode.entries, { it.label }, prefs.habitMode) { set(prefs.copy(habitMode = it)) } },
+                            { LinkRow(Icons.Filled.ViewWeek, "Rangée du haut", if (prefs.habitMode == HabitMode.RANGEE) "Applis du moment et épinglées" else prefs.habitMode.label) { page = SheetPage.USUAL } },
                             { LinkRow(Icons.Filled.Height, "Disposition de l'accueil", "Ordre, marges, widgets") { leave(onEditLayout) } },
+                            {
+                                SwitchRow(Icons.Filled.Lock, "Protéger les applis masquées", "Empreinte ou code du téléphone", prefs.vaultOn) { on ->
+                                    Vault.unlock(context) { set(prefs.copy(vaultOn = on)) }
+                                }
+                            },
                             { LinkRow(Icons.Filled.VisibilityOff, "Applis masquées", if (hiddenCount == 0) "Aucune" else "$hiddenCount") { leave { onNavigate("settings/hidden") } } },
                         )
                         Group(
@@ -282,8 +317,7 @@ fun LamaSheet(
                             { SwitchRow(Icons.Filled.Search, "Bouton Rechercher", "Sous le dernier favori", prefs.searchButton) { set(prefs.copy(searchButton = it)) } },
                             { LinkRow(Icons.Filled.History, "Dernières applis", if (prefs.recentOn) "${prefs.recentCount} logos sous la recherche" else "Masquées") { page = SheetPage.RECENT } },
                             { LinkRow(Icons.Filled.SwipeUp, "Gestes") { leave { onNavigate("settings?section=GESTURES") } } },
-                            { PreviewsRow(previews, onSetPreviews) },
-                            { LinkRow(Icons.Filled.Notifications, "Notifications et musique") { leave { onNavigate("settings?section=NOTIFICATIONS") } } },
+                            { LinkRow(Icons.Filled.Notifications, "Autres réglages de notifications") { leave { onNavigate("settings?section=NOTIFICATIONS") } } },
                         )
                         Group(
                             { LinkRow(Icons.Filled.SystemUpdate, "Mises à jour", "Version ${BuildConfig.VERSION_NAME.substringAfterLast('-')}") { page = SheetPage.UPDATES } },
@@ -321,6 +355,22 @@ fun LamaSheet(
                     SheetPage.CLOCK -> ClockPage(prefs, set)
                     SheetPage.WEATHER -> WeatherPage(prefs, set, apps, displayName) { page = SheetPage.WEATHER_APP }
                     SheetPage.RECENT -> RecentPage(prefs, set, apps, displayName) { page = it }
+                    SheetPage.USUAL -> UsualPage(prefs, set, apps, displayName) { page = it }
+                    SheetPage.USUAL_PIN -> AppPage(apps, displayName, null) {
+                        set(prefs.copy(usualPinned = withKey(prefs.usualPinned, it.key, true), usualBarred = withKey(prefs.usualBarred, it.key, false)))
+                        page = SheetPage.USUAL
+                    }
+                    SheetPage.USUAL_BAR -> AppPage(apps, displayName, null) {
+                        set(prefs.copy(usualBarred = withKey(prefs.usualBarred, it.key, true), usualPinned = withKey(prefs.usualPinned, it.key, false)))
+                        page = SheetPage.USUAL
+                    }
+                    SheetPage.MUSIC -> MusicPage(prefs, set, musicOn, onSetMusic)
+                    SheetPage.MY_WIDGETS -> MyWidgetsPage(prefs, set) { widgetId = it; page = SheetPage.MY_WIDGET }
+                    SheetPage.MY_WIDGET -> MyWidgetPage(prefs, set, widgetId, apps, displayName, { page = SheetPage.MY_WIDGET_APP }) { page = SheetPage.MY_WIDGETS }
+                    SheetPage.MY_WIDGET_APP -> AppPage(apps, displayName, null) { picked ->
+                        set(prefs.copy(myWidgets = withWidget(prefs.myWidgets, widgetId) { it.copy(apps = (it.apps + picked.key).distinct().take(MY_WIDGET_APPS)) }))
+                        page = SheetPage.MY_WIDGET
+                    }
                     SheetPage.RECENT_PIN -> AppPage(apps, displayName, null) {
                         set(
                             prefs.copy(

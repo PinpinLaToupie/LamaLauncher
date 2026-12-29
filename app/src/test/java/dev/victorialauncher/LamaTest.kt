@@ -7,6 +7,12 @@ import dev.victorialauncher.lama.SwipeTarget
 import dev.victorialauncher.lama.calculate
 import dev.victorialauncher.lama.countdown
 import dev.victorialauncher.lama.keepOwn
+import dev.victorialauncher.lama.MyWidget
+import dev.victorialauncher.lama.clockOf
+import dev.victorialauncher.lama.countdownTo
+import dev.victorialauncher.lama.moveKey
+import dev.victorialauncher.lama.myWidgetsFromJson
+import dev.victorialauncher.lama.withWidget
 import dev.victorialauncher.lama.keysOf
 import dev.victorialauncher.lama.withKey
 import dev.victorialauncher.lama.parseRelease
@@ -66,6 +72,26 @@ class LamaTest {
         repeat(200) { raw = Habits.record(raw, "b", at) }
         assertEquals("b", Habits.usual(Habits.parse(raw), at).first())
         assertTrue(Habits.parse("pas du json").isEmpty())
+    }
+
+    @Test
+    fun myWidgetsAndMoves() {
+        val stored = withWidget("", "a") { it.copy(clock = true, apps = listOf("x", "y"), note = "hé \"là\"") }
+        assertEquals(listOf(MyWidget("a", clock = true, apps = listOf("x", "y"), note = "hé \"là\"")), myWidgetsFromJson(stored))
+        assertEquals("y", myWidgetsFromJson(withWidget(stored, "a") { it.copy(apps = it.apps - "x") }).single().apps.single())
+        assertTrue(myWidgetsFromJson("pas du json").isEmpty())
+        assertEquals("b\na\nc", moveKey("a\nb\nc", "a", 1))
+        assertEquals("a\nb\nc", moveKey("a\nb\nc", "a", -1))
+        assertEquals("c\na\nb", moveKey("a\nb\nc", "c", -5))
+        val today = java.time.LocalDate.of(2026, 12, 29)
+        val utc = java.time.ZoneOffset.UTC
+        fun at(d: Int) = today.plusDays(d.toLong()).atStartOfDay(utc).toInstant().toEpochMilli()
+        assertEquals("Aujourd'hui", countdownTo(at(0), today, utc))
+        assertEquals("Demain", countdownTo(at(1), today, utc))
+        assertEquals("Dans 12 j", countdownTo(at(12), today, utc))
+        assertEquals("Il y a 3 j", countdownTo(at(-3), today, utc))
+        assertEquals("3:07", clockOf(187_000))
+        assertEquals("1:02:09", clockOf(3_729_000))
     }
 
     @Test

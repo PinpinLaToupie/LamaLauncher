@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Asked for only when the search is told to look through the contacts. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- The phone's own lock, asked for before the hidden apps are shown. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Tapping the clock widget opens the alarm app. Some OEM clocks gate their own
          SHOW_ALARMS activity behind this, and it is granted at install with no prompt. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />

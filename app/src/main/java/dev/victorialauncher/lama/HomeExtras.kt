@@ -50,6 +50,10 @@ fun HomeExtras(
     alignment: HomeAlignment,
     onLaunch: (AppInfo) -> Unit,
     onOpenSheet: (SheetPage) -> Unit,
+    usualActions: IconRowActions,
+    myWidgets: List<MyWidget>,
+    apps: Map<String, AppInfo>,
+    onEditWidget: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val now = rememberNow()
@@ -104,15 +108,13 @@ fun HomeExtras(
                 Modifier.padding(top = 8.dp, bottom = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                usual.forEach { app ->
-                    Box(
-                        Modifier
-                            .clip(CircleShape)
-                            .clickable(onClickLabel = displayName(app)) { onLaunch(app) }
-                            .padding(5.dp),
-                    ) { AppIcon(app, iconSizeDp) }
+                usual.forEachIndexed { i, app ->
+                    LamaIcon(app, i, iconSizeDp, displayName, onLaunch, usualActions, Modifier.padding(5.dp))
                 }
             }
+        }
+        myWidgets.forEach { widget ->
+            MyWidgetCard(widget, apps, contentColor, iconSizeDp, onLaunch) { onEditWidget(widget.id) }
         }
     }
 }

@@ -60,6 +60,16 @@ data class LamaPrefs(
     val searchButton: Boolean = true,
     /** Whether the last apps opened stand under that button. */
     val recentOn: Boolean = true,
+    /** The full player with its progress bar, rather than Victoria's one line. */
+    val musicFull: Boolean = true,
+    /** Hidden apps shown only past the phone's own lock. */
+    val vaultOn: Boolean = false,
+    /** The row under the clock: apps always there in this order, apps never there, how many. */
+    val usualPinned: String = "",
+    val usualBarred: String = "",
+    val usualCount: Int = 5,
+    /** Cards of your own on the home, as JSON; see [MyWidget]. */
+    val myWidgets: String = "",
     /** How many logos, five to a line. */
     val recentCount: Int = 10,
     val recentSizePercent: Int = 100,
@@ -104,6 +114,12 @@ data class LamaPrefs(
         to[SECOND_ZONE] = secondZone
         to[SEARCH_BUTTON] = searchButton
         to[RECENT_ON] = recentOn
+        to[MUSIC_FULL] = musicFull
+        to[VAULT_ON] = vaultOn
+        to[USUAL_PINNED] = usualPinned
+        to[USUAL_BARRED] = usualBarred
+        to[USUAL_COUNT] = usualCount
+        to[MY_WIDGETS] = myWidgets
         to[RECENT_COUNT] = recentCount
         to[RECENT_SIZE] = recentSizePercent
         to[RECENT_PINNED] = recentPinned
@@ -126,6 +142,12 @@ data class LamaPrefs(
         private val FAHRENHEIT = booleanPreferencesKey("lama_weather_fahrenheit")
         private val WEATHER_APP = stringPreferencesKey("lama_weather_app")
         private val RECENT_COUNT = intPreferencesKey("lama_recent_count")
+        private val MUSIC_FULL = booleanPreferencesKey("lama_music_full")
+        private val VAULT_ON = booleanPreferencesKey("lama_vault_on")
+        private val USUAL_PINNED = stringPreferencesKey("lama_usual_pinned")
+        private val USUAL_BARRED = stringPreferencesKey("lama_usual_barred")
+        private val USUAL_COUNT = intPreferencesKey("lama_usual_count")
+        private val MY_WIDGETS = stringPreferencesKey("lama_my_widgets")
         private val RECENT_SIZE = intPreferencesKey("lama_recent_size")
         private val RECENT_PINNED = stringPreferencesKey("lama_recent_pinned")
         private val RECENT_BARRED = stringPreferencesKey("lama_recent_barred")
@@ -185,6 +207,12 @@ data class LamaPrefs(
                 secondLongitude = from[SECOND_LONGITUDE] ?: base.secondLongitude,
                 secondZone = from[SECOND_ZONE] ?: base.secondZone,
                 recentOn = from[RECENT_ON] ?: base.recentOn,
+                musicFull = from[MUSIC_FULL] ?: base.musicFull,
+                vaultOn = from[VAULT_ON] ?: base.vaultOn,
+                usualPinned = from[USUAL_PINNED] ?: base.usualPinned,
+                usualBarred = from[USUAL_BARRED] ?: base.usualBarred,
+                usualCount = (from[USUAL_COUNT] ?: base.usualCount).coerceIn(3, 5),
+                myWidgets = from[MY_WIDGETS] ?: base.myWidgets,
                 recentCount = (from[RECENT_COUNT] ?: base.recentCount).coerceIn(5, 15),
                 recentSizePercent = (from[RECENT_SIZE] ?: base.recentSizePercent).coerceIn(70, 130),
                 recentPinned = from[RECENT_PINNED] ?: base.recentPinned,

@@ -70,18 +70,13 @@ fun withKey(stored: String, key: String, on: Boolean): String =
     (keysOf(stored) - key + listOfNotNull(key.takeIf { on })).joinToString("\n")
 
 /** The last apps opened, logos alone, in centered rows of five. */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RecentAppsGrid(
     apps: List<AppInfo>,
     displayName: (AppInfo) -> String,
     iconSizeDp: Int,
     onLaunch: (AppInfo) -> Unit,
-    onAppInfo: (AppInfo) -> Unit,
-    pinned: List<String>,
-    onPin: (AppInfo, Boolean) -> Unit,
-    onBar: (AppInfo) -> Unit,
-    onEdit: () -> Unit,
+    actions: IconRowActions,
     /** Room left on both sides, so the rows stay centered under the search button. */
     sideDp: Int,
     modifier: Modifier = Modifier,
@@ -90,62 +85,16 @@ fun RecentAppsGrid(
     BoxWithConstraints(modifier.fillMaxWidth().padding(start = sideDp.dp, end = sideDp.dp, top = 22.dp)) {
         val cell = maxWidth / COLUMNS
         Column {
-        apps.chunked(COLUMNS).forEach { line ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                line.forEach { app ->
-                    var menu by remember(app.key) { mutableStateOf(false) }
-                    val interaction = remember { MutableInteractionSource() }
-                    val pressed by interaction.collectIsPressedAsState()
-                    Box(
-                        Modifier
-                            .width(cell)
-                            .combinedClickable(
-                                interactionSource = interaction,
-                                indication = null,
-                                onClickLabel = displayName(app),
-                                onLongClick = { menu = true },
-                                onClick = { onLaunch(app) },
-                            )
-                            .padding(vertical = 11.dp)
-                            .graphicsLayer {
-                                val scale = if (pressed) 0.88f else 1f
-                                scaleX = scale
-                                scaleY = scale
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) { AppIcon(app, iconSizeDp) }
-                    ActionSheet(
-                        expanded = menu,
-                        onDismissRequest = { menu = false },
-                        title = displayName(app),
-                        icon = { AppIcon(app, 44) },
-                    ) {
-                        val fixed = app.key in pinned
-                        MenuRow(
-                            text = { Text(if (fixed) "Ne plus l'épingler" else "Toujours l'afficher ici") },
-                            leadingIcon = { Icon(Icons.Filled.PushPin, contentDescription = null) },
-                            onClick = { menu = false; onPin(app, !fixed) },
-                        )
-                        MenuRow(
-                            text = { Text("Infos sur l'appli") },
-                            leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) },
-                            onClick = { menu = false; onAppInfo(app) },
-                        )
-                        MenuRow(
-                            text = { Text("Ne plus l'afficher ici") },
-                            leadingIcon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null) },
-                            onClick = { menu = false; onBar(app) },
-                        )
-                        MenuGap()
-                        MenuRow(
-                            text = { Text("Modifier les dernières applis") },
-                            leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
-                            onClick = { menu = false; onEdit() },
+            apps.chunked(COLUMNS).forEachIndexed { r, line ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    line.forEachIndexed { c, app ->
+                        LamaIcon(
+                            app, r * COLUMNS + c, iconSizeDp, displayName, onLaunch, actions,
+                            Modifier.width(cell).padding(vertical = 11.dp),
                         )
                     }
                 }
             }
-        }
         }
     }
 }

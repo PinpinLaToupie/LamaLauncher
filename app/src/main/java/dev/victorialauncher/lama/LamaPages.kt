@@ -1,6 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.lama
 
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.BatteryFull
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Circle
 import dev.victorialauncher.ui.common.AppIcon
 import dev.victorialauncher.data.AppInfo
 import androidx.compose.material.icons.filled.History
@@ -336,7 +355,10 @@ internal fun RecentPage(
         },
     )
     SectionTitle("Toujours affichées")
-    KeyList(keysOf(prefs.recentPinned), apps, displayName, "Les autres places suivent ce que tu ouvres", { onOpen(SheetPage.RECENT_PIN) }) {
+    KeyList(
+        keysOf(prefs.recentPinned), apps, displayName, "Les autres places suivent ce que tu ouvres", { onOpen(SheetPage.RECENT_PIN) },
+        { key, by -> onSet(prefs.copy(recentPinned = moveKey(prefs.recentPinned, key, by))) },
+    ) {
         onSet(prefs.copy(recentPinned = withKey(prefs.recentPinned, it, false)))
     }
     SectionTitle("Jamais affichées")
@@ -352,6 +374,7 @@ private fun KeyList(
     displayName: (AppInfo) -> String,
     hint: String,
     onAdd: () -> Unit,
+    onMove: ((String, Int) -> Unit)? = null,
     onRemove: (String) -> Unit,
 ) {
     val rows = keys.mapNotNull { apps[it] }.map<AppInfo, @Composable () -> Unit> { app ->
@@ -362,6 +385,14 @@ private fun KeyList(
             ) {
                 AppIcon(app, 36)
                 Text(displayName(app), fontSize = 17.sp, modifier = Modifier.weight(1f).padding(start = 16.dp))
+                if (onMove != null) {
+                    IconButton(onClick = { onMove(app.key, -1) }, enabled = keys.firstOrNull() != app.key) {
+                        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Monter ${displayName(app)}", tint = quietColor())
+                    }
+                    IconButton(onClick = { onMove(app.key, 1) }, enabled = keys.lastOrNull() != app.key) {
+                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Descendre ${displayName(app)}", tint = quietColor())
+                    }
+                }
                 IconButton(onClick = { onRemove(app.key) }) {
                     Icon(Icons.Filled.Close, contentDescription = "Retirer ${displayName(app)}", tint = quietColor())
                 }
@@ -369,4 +400,224 @@ private fun KeyList(
         }
     }
     Group(*(rows + listOf<@Composable () -> Unit>({ LinkRow(Icons.Filled.Add, "Ajouter une appli", hint, onAdd) })).toTypedArray())
+}
+
+/** The row under the clock: what decides it, how many, and the apps always or never in it. */
+@Composable
+internal fun UsualPage(
+    prefs: LamaPrefs,
+    onSet: (LamaPrefs) -> Unit,
+    apps: Map<String, AppInfo>,
+    displayName: (AppInfo) -> String,
+    onOpen: (SheetPage) -> Unit,
+) = Page {
+    Group(
+        { Chips("Applis selon le moment", HabitMode.entries, { it.label }, prefs.habitMode) { onSet(prefs.copy(habitMode = it)) } },
+        { Chips("Nombre", listOf(3, 4, 5), { "$it applis" }, prefs.usualCount) { onSet(prefs.copy(usualCount = it)) } },
+    )
+    SectionTitle("Toujours affichées, dans cet ordre")
+    KeyList(
+        keysOf(prefs.usualPinned), apps, displayName, "Les autres places suivent tes habitudes", { onOpen(SheetPage.USUAL_PIN) },
+        { key, by -> onSet(prefs.copy(usualPinned = moveKey(prefs.usualPinned, key, by))) },
+    ) { onSet(prefs.copy(usualPinned = withKey(prefs.usualPinned, it, false))) }
+    SectionTitle("Jamais affichées")
+    KeyList(keysOf(prefs.usualBarred), apps, displayName, "Par exemple ta banque", { onOpen(SheetPage.USUAL_BAR) }) {
+        onSet(prefs.copy(usualBarred = withKey(prefs.usualBarred, it, false)))
+    }
+    Text(
+        "Astuce : un appui long sur un logo de la rangée permet aussi de l'épingler, de le déplacer ou de changer son icône.",
+        color = quietColor(), fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 8.dp),
+    )
+}
+
+/** Re-read when the screen comes back, as after granting an access in Android's settings. */
+@Composable
+private fun resumeTick(): Int {
+    val owner = LocalLifecycleOwner.current
+    var tick by remember { mutableIntStateOf(0) }
+    DisposableEffect(owner) {
+        val watch = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) tick++ }
+        owner.lifecycle.addObserver(watch)
+        onDispose { owner.lifecycle.removeObserver(watch) }
+    }
+    return tick
+}
+
+private const val RESTRICTED = "Grisé ? Infos de l'appli LamaLauncher, menu ⋮, Autoriser les paramètres restreints"
+
+@Composable
+internal fun BadgesRow(on: Boolean, onChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val tick = resumeTick()
+    val full = BuildConfig.FLAVOR == "complet"
+    val allowed = remember(tick) { full && isListenerEnabled(context) }
+    SwitchRow(
+        Icons.Filled.Circle, "Pastilles de notifications",
+        when {
+            !full -> "Seulement dans la version complète"
+            on && !allowed -> "Autorise l'accès aux notifications. $RESTRICTED"
+            else -> "Le nombre de notifications sur chaque logo"
+        },
+        on && allowed,
+    ) { want ->
+        if (!full) return@SwitchRow
+        onChange(want)
+        if (want && !allowed) {
+            runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+    }
+}
+
+fun accessibilityOn(context: android.content.Context): Boolean =
+    Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        ?.contains(context.packageName) == true
+
+@Composable
+internal fun LockRow(on: Boolean, onChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val tick = resumeTick()
+    val full = BuildConfig.FLAVOR == "complet"
+    val allowed = remember(tick) { full && accessibilityOn(context) }
+    SwitchRow(
+        Icons.Filled.Lock, "Toucher deux fois pour verrouiller",
+        when {
+            !full -> "Seulement dans la version complète"
+            on && !allowed -> "Active LamaLauncher dans Accessibilité. $RESTRICTED"
+            else -> "Sur le fond d'écran de l'accueil"
+        },
+        on && allowed,
+    ) { want ->
+        if (!full) return@SwitchRow
+        onChange(want)
+        if (want && !allowed) {
+            runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+    }
+}
+
+@Composable
+internal fun MusicPage(prefs: LamaPrefs, onSet: (LamaPrefs) -> Unit, on: Boolean, onShow: (Boolean) -> Unit) = Page {
+    val context = LocalContext.current
+    val full = BuildConfig.FLAVOR == "complet"
+    Group(
+        {
+            SwitchRow(
+                Icons.Filled.MusicNote, "Afficher le lecteur",
+                if (full) "Sur l'accueil, quand de la musique joue" else "Seulement dans la version complète",
+                on && full,
+            ) { want ->
+                if (!full) return@SwitchRow
+                onShow(want)
+                if (want && !isListenerEnabled(context)) {
+                    runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }
+            }
+        },
+        { Chips("Style", listOf(true, false), { if (it) "Complet" else "Compact" }, prefs.musicFull) { onSet(prefs.copy(musicFull = it)) } },
+    )
+    Text(
+        "Complet : pochette, barre de progression à faire glisser, temps écoulé. Glisse le lecteur compact vers la droite pour arrêter la musique.",
+        color = quietColor(), fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 8.dp),
+    )
+}
+
+@Composable
+internal fun MyWidgetsPage(prefs: LamaPrefs, onSet: (LamaPrefs) -> Unit, onOpen: (String) -> Unit) = Page {
+    val all = myWidgetsFromJson(prefs.myWidgets)
+    val rows = all.mapIndexed<MyWidget, @Composable () -> Unit> { i, w ->
+        {
+            val parts = listOfNotNull(
+                "heure".takeIf { w.clock }, "batterie".takeIf { w.battery }, "compte à rebours".takeIf { w.untilAt != 0L },
+                "note".takeIf { w.note.isNotBlank() }, "${w.apps.size} applis".takeIf { w.apps.isNotEmpty() },
+            )
+            LinkRow(Icons.Filled.Dashboard, w.title.ifBlank { "Widget ${i + 1}" }, parts.joinToString(", ").ifEmpty { "Vide" }) { onOpen(w.id) }
+        }
+    }
+    Group(
+        *(rows + listOf<@Composable () -> Unit>({
+            LinkRow(Icons.Filled.Add, "Créer un widget", "Il s'affiche sous l'horloge") {
+                val id = "w" + System.currentTimeMillis()
+                onSet(prefs.copy(myWidgets = withWidget(prefs.myWidgets, id) { it.copy(clock = true) }))
+                onOpen(id)
+            }
+        })).toTypedArray(),
+    )
+    Text(
+        "Un appui long sur un widget de l'accueil l'ouvre ici.",
+        color = quietColor(), fontSize = 14.sp, modifier = Modifier.padding(horizontal = 8.dp),
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun MyWidgetPage(
+    prefs: LamaPrefs,
+    onSet: (LamaPrefs) -> Unit,
+    id: String,
+    apps: Map<String, AppInfo>,
+    displayName: (AppInfo) -> String,
+    onAddApp: () -> Unit,
+    onGone: () -> Unit,
+) = Page {
+    val widget = myWidgetsFromJson(prefs.myWidgets).firstOrNull { it.id == id } ?: MyWidget(id)
+    fun save(change: (MyWidget) -> MyWidget) = onSet(prefs.copy(myWidgets = withWidget(prefs.myWidgets, id, change)))
+    var title by remember(id) { mutableStateOf(widget.title) }
+    var note by remember(id) { mutableStateOf(widget.note) }
+    var label by remember(id) { mutableStateOf(widget.untilLabel) }
+    var picking by remember { mutableStateOf(false) }
+    val field = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+    OutlinedTextField(
+        title, { title = it; save { w -> w.copy(title = it) } }, label = { Text("Titre, si tu veux") },
+        singleLine = true, shape = RoundedCornerShape(20.dp), modifier = field,
+    )
+    Group(
+        { SwitchRow(Icons.Filled.Schedule, "Heure et date", null, widget.clock) { on -> save { it.copy(clock = on) } } },
+        { SwitchRow(Icons.Filled.BatteryFull, "Batterie", null, widget.battery) { on -> save { it.copy(battery = on) } } },
+        {
+            LinkRow(
+                Icons.Filled.Flag, "Compte à rebours",
+                if (widget.untilAt == 0L) "Choisir une date" else countdownTo(widget.untilAt, java.time.LocalDate.now()),
+            ) { picking = true }
+        },
+    )
+    if (widget.untilAt != 0L) {
+        OutlinedTextField(
+            label, { label = it; save { w -> w.copy(untilLabel = it) } }, label = { Text("Pour quoi ? Par exemple Vacances") },
+            singleLine = true, shape = RoundedCornerShape(20.dp), modifier = field,
+        )
+    }
+    OutlinedTextField(
+        note, { note = it; save { w -> w.copy(note = it) } }, label = { Text("Note") },
+        minLines = 2, shape = RoundedCornerShape(20.dp), modifier = field,
+    )
+    SectionTitle("Applis, ${MY_WIDGET_APPS} au plus")
+    KeyList(
+        widget.apps, apps, displayName,
+        if (widget.apps.size >= MY_WIDGET_APPS) "C'est complet" else "Elles s'ouvrent d'un appui",
+        { if (widget.apps.size < MY_WIDGET_APPS) onAddApp() },
+        { key, by -> save { w -> w.copy(apps = moveKey(w.apps.joinToString("\n"), key, by).split('\n')) } },
+    ) { key -> save { it.copy(apps = it.apps - key) } }
+    Group({
+        LinkRow(Icons.Filled.Delete, "Supprimer ce widget") {
+            onSet(prefs.copy(myWidgets = myWidgetsToJson(myWidgetsFromJson(prefs.myWidgets).filterNot { it.id == id })))
+            onGone()
+        }
+    })
+    if (picking) {
+        val state = rememberDatePickerState(initialSelectedDateMillis = widget.untilAt.takeIf { it > 0 } ?: System.currentTimeMillis())
+        DatePickerDialog(
+            onDismissRequest = { picking = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { at -> save { it.copy(untilAt = at) } }
+                    picking = false
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                if (widget.untilAt != 0L) {
+                    TextButton(onClick = { save { it.copy(untilAt = 0L, untilLabel = "") }; picking = false }) { Text("Retirer") }
+                }
+            },
+        ) { DatePicker(state) }
+    }
 }

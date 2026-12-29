@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.ui
 
+import dev.victorialauncher.lama.Vault
 import android.app.Activity.RESULT_OK
 import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
@@ -1290,7 +1291,12 @@ fun VictoriaNavHost(
         }
 
         composable("settings/hidden") {
-            HiddenAppsScreen(
+            val gateContext = LocalContext.current
+            var unlocked by remember { mutableStateOf(!lamaPrefs.vaultOn) }
+            LaunchedEffect(Unit) {
+                if (!unlocked) Vault.unlock(gateContext, onFail = { navController.popBackStack() }) { unlocked = true }
+            }
+            if (unlocked) HiddenAppsScreen(
                 allApps = allApps,
                 hiddenApps = hiddenApps,
                 nameOverrides = nameOverrides,

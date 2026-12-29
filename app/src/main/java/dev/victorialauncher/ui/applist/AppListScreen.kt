@@ -319,6 +319,8 @@ fun AppListScreen(
     fillScreen: Boolean,
     /** Whether a search also looks through the contacts. */
     searchContacts: Boolean,
+    /** Under the last letter: the hidden apps, behind the phone's lock. */
+    extraRow: (@Composable () -> Unit)? = null,
     query: String,
     onQueryChange: (String) -> Unit,
     alignment: HomeAlignment,
@@ -1537,6 +1539,7 @@ fun AppListScreen(
             // Settings shortcut, pinned after Z. Optional: it is the one row in a list of
             // apps that is not an app, and someone who knows the long press is there has no
             // use for it.
+            if (extraRow != null && !searching) item(key = "vault") { extraRow() }
             if (showSettingsRow && !searching) item(key = "settings", contentType = "settings") {
                 // Set apart from the apps above it: it is the one row here that is not one.
                 Spacer(Modifier.height(SETTINGS_ROW_GAP))

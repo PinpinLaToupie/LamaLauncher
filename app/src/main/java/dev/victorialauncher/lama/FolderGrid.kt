@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.lama
 
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -179,9 +180,9 @@ fun FolderPanel(
             columns = GridCells.Fixed(FOLDER_COLUMNS),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 16.dp),
         ) {
-            items(members, key = { it.key }) { app ->
+            itemsIndexed(members, key = { _, it -> it.key }) { index, app ->
                 var menu by remember { mutableStateOf(false) }
-                Box {
+                Box(Modifier.popIn(index)) {
                     Tile(
                         name = displayName(app),
                         color = ink,

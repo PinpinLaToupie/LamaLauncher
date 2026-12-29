@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.ui.home
 
+import dev.victorialauncher.lama.myWidgetsFromJson
+import dev.victorialauncher.lama.moveKey
+import dev.victorialauncher.lama.VaultRow
+import dev.victorialauncher.lama.LamaMusicStyle
+import dev.victorialauncher.lama.IconRowActions
+import androidx.compose.runtime.SideEffect
 import dev.victorialauncher.lama.withKey
 import dev.victorialauncher.lama.keysOf
 import dev.victorialauncher.lama.keepOwn
@@ -380,9 +386,17 @@ fun HomeRoute(
     // Settled once per part of the day: worked out again at each launch, the icons would change
     // places under a thumb that has only just learned where they are.
     val usualKeys = remember(slot, habits.isNotEmpty()) { Habits.usual(habits, Date()) }
-    val usual = remember(usualKeys, appsByKey, hiddenApps) {
-        usualKeys.filter { it !in hiddenApps }.mapNotNull { appsByKey[it] }
+    val usual = remember(usualKeys, appsByKey, hiddenApps, lama.usualPinned, lama.usualBarred, lama.usualCount) {
+        val barred = keysOf(lama.usualBarred).toSet()
+        (keysOf(lama.usualPinned) + usualKeys).distinct()
+            .filter { it !in hiddenApps && it !in barred }
+            .mapNotNull { appsByKey[it] }
+            .filter { !it.privateProfile }
+            .take(lama.usualCount)
     }
+    val myWidgets = remember(lama.myWidgets) { myWidgetsFromJson(lama.myWidgets) }
+    var widgetToEdit by remember { mutableStateOf<String?>(null) }
+    SideEffect { LamaMusicStyle.full = lama.musicFull }
     val swipes = remember(lama.swipes) { swipesFromJson(lama.swipes) }
     var swipeFor by remember { mutableStateOf<AppInfo?>(null) }
     val textFont by app.prefs.font.collectAsState(initial = AppFont.SYSTEM)
@@ -396,6 +410,39 @@ fun HomeRoute(
     }
     /** The page of the settings sheet that is up, or null while it is down. */
     var sheet by remember { mutableStateOf<SheetPage?>(null) }
+    val musicOn by app.prefs.nowPlayingEnabled.collectAsState(initial = false)
+    fun rowActions(
+        pinnedOf: (LamaPrefs) -> String,
+        barredOf: (LamaPrefs) -> String,
+        store: (LamaPrefs, String, String) -> LamaPrefs,
+        editLabel: String,
+        edit: SheetPage,
+    ) = IconRowActions(
+        pinned = keysOf(pinnedOf(lama)),
+        onPin = { row, on ->
+            scope.launch {
+                app.prefs.updateLama { it2 -> store(it2, withKey(pinnedOf(it2), row.key, on), withKey(barredOf(it2), row.key, false)) }
+            }
+        },
+        onMove = { row, by -> scope.launch { app.prefs.updateLama { it2 -> store(it2, moveKey(pinnedOf(it2), row.key, by), barredOf(it2)) } } },
+        onBar = { row ->
+            scope.launch {
+                app.prefs.updateLama { it2 -> store(it2, withKey(pinnedOf(it2), row.key, false), withKey(barredOf(it2), row.key, true)) }
+            }
+        },
+        onChangeIcon = { onNavigate(iconPickerRoute(it.key)) },
+        onAppInfo = { app.appRepository.openAppInfo(it) },
+        editLabel = editLabel,
+        onEdit = { sheet = edit },
+    )
+    val usualActions = rowActions(
+        { it.usualPinned }, { it.usualBarred }, { it2, pin, bar -> it2.copy(usualPinned = pin, usualBarred = bar) },
+        "Modifier la rangée du haut", SheetPage.USUAL,
+    )
+    val recentActions = rowActions(
+        { it.recentPinned }, { it.recentBarred }, { it2, pin, bar -> it2.copy(recentPinned = pin, recentBarred = bar) },
+        "Modifier les dernières applis", SheetPage.RECENT,
+    )
     var folderPickerFor by remember { mutableStateOf<AppInfo?>(null) }
     // The folder an app is being moved out of, when it is in one (#218).
     var folderPickerFrom by remember { mutableStateOf<String?>(null) }
@@ -809,6 +856,7 @@ fun HomeRoute(
                 }
             }
             HomeScreen(
+                onDoubleTapHome = if (settings.doubleTapToLock) ({ lockOrExplain() }) else null,
                 stripInsetSide = if (!stripAlwaysVisible) null else settings.edgeSide,
                 edgeZoneSide = settings.edgeSide,
                 edgeZoneExtentDp = settings.edgeZoneWidthDp + insetLiveDp,
@@ -983,22 +1031,7 @@ fun HomeRoute(
                             displayName = { nameOverrides[it.key] ?: it.label },
                             iconSizeDp = settings.iconSizeDp * lama.recentSizePercent / 100,
                             onLaunch = { launchEntry(it) },
-                            onAppInfo = { app.appRepository.openAppInfo(it) },
-                            pinned = keysOf(lama.recentPinned),
-                            onPin = { row, on ->
-                                scope.launch { app.prefs.updateLama { it.copy(recentPinned = withKey(it.recentPinned, row.key, on)) } }
-                            },
-                            onBar = { row ->
-                                scope.launch {
-                                    app.prefs.updateLama {
-                                        it.copy(
-                                            recentBarred = withKey(it.recentBarred, row.key, true),
-                                            recentPinned = withKey(it.recentPinned, row.key, false),
-                                        )
-                                    }
-                                }
-                            },
-                            onEdit = { sheet = SheetPage.RECENT },
+                            actions = recentActions,
                             // The letters run down one side; the other gives up as much.
                             sideDp = if (stripAlwaysVisible) 52 else 28,
                         )
@@ -1094,6 +1127,10 @@ fun HomeRoute(
                         alignment = settings.alignment,
                         onLaunch = { launchEntry(it) },
                         onOpenSheet = { sheet = it },
+                        usualActions = usualActions,
+                        myWidgets = myWidgets,
+                        apps = appsByKey,
+                        onEditWidget = { widgetToEdit = it; sheet = SheetPage.MY_WIDGET },
                     )
                     }
                 },
@@ -1231,6 +1268,16 @@ fun HomeRoute(
                 sectionTopPercent = settings.sectionTopPercent,
                 fillScreen = lama.fullScreenList,
                 searchContacts = lama.contactsOn,
+                extraRow = if (!lama.vaultOn || hiddenApps.none { it in appsByKey }) null else ({
+                    VaultRow(
+                        hidden = hiddenApps.mapNotNull { appsByKey[it] }.sortedBy { (nameOverrides[it.key] ?: it.label).lowercase() },
+                        displayName = { nameOverrides[it.key] ?: it.label },
+                        all = appsByKey,
+                        color = settings.contentColor,
+                        onLaunch = { launchEntry(it) },
+                        onHide = { row, hide -> scope.launch { app.prefs.setHidden(row.key, hide) } },
+                    )
+                }),
                 listState = appListState,
                 // Distance still to travel, which is exactly what the collapse transform
                 // takes: the list arrives scaled down and faded, and grows into place.
@@ -1337,7 +1384,14 @@ fun HomeRoute(
                 onEditLayout = { homeEditMode = true },
                 onEditAlphabet = { liveBand = band; bandEditMode = true },
                 onNavigate = onNavigate,
-                onDismiss = { sheet = null },
+                startWidget = widgetToEdit,
+                badges = iconLook.notificationBadges,
+                onSetBadges = { scope.launch { app.prefs.setNotificationBadges(it) } },
+                doubleTap = settings.doubleTapToLock,
+                onSetDoubleTap = { scope.launch { app.prefs.setDoubleTapToLock(it) } },
+                musicOn = musicOn,
+                onSetMusic = { scope.launch { app.prefs.setNowPlayingEnabled(it) } },
+                onDismiss = { sheet = null; widgetToEdit = null },
             )
         }
 
