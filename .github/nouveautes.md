@@ -1,6 +1,6 @@
-Dernières applis centrées, espacées et réglables.
-Recherche : contacts, calculs, réglages du téléphone.
-Prochain rendez-vous sous l'horloge.
-Applis du moment, gestes sur les favoris, thèmes en un appui.
-Mises à jour depuis l'appli et sauvegarde automatique.
-Nouveau logo.
+Pastilles de notifications et double-tap pour verrouiller, dans les réglages.
+Lecteur de musique complet, avec la barre de progression.
+Applis masquées protégées par l'empreinte ou le code du téléphone.
+Mes widgets : heure, batterie, compte à rebours, note et applis.
+Rangée du haut et dernières applis : épingler, déplacer, retirer, changer l'icône.
+Animations à l'ouverture des dossiers et des rangées.
