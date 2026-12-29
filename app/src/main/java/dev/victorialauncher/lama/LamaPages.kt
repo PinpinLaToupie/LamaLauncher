@@ -272,6 +272,13 @@ internal fun UpdatesPage(prefs: LamaPrefs, onSet: (LamaPrefs) -> Unit) = Page {
                 }
             }
         },
+        *(if (state !is Updater.State.Failed || ready == null) emptyArray() else arrayOf<@Composable () -> Unit>({
+            LinkRow(Icons.Filled.Download, "Télécharger avec le navigateur", "Puis ouvre le fichier : Android l'installe par-dessus") {
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ready.apk)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+        })),
         {
             SwitchRow(Icons.Filled.Autorenew, "Vérifier toute seule", "Plusieurs fois par jour, sur GitHub", prefs.updatesOn) {
                 onSet(prefs.copy(updatesOn = it))

@@ -235,11 +235,14 @@ class UpdateReceiver : BroadcastReceiver() {
             }
             PackageInstaller.STATUS_SUCCESS -> Unit
             PackageInstaller.STATUS_FAILURE_ABORTED -> Updater.cancelled()
-            PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
-                Updater.report("Cette version n'a pas la même signature. Fais une sauvegarde, puis réinstalle l'appli.")
-            PackageInstaller.STATUS_FAILURE_BLOCKED ->
-                Updater.report("Android a bloqué l'installation. Essaie depuis ton Mac, en USB.")
-            else -> Updater.report("L'installation a échoué.")
+            // Android's own words come too: the code alone covers several different refusals.
+            else -> {
+                val why = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty().take(160)
+                Updater.report(
+                    "Android a refusé l'installation depuis l'appli. Passe par le navigateur, juste en dessous." +
+                        if (why.isBlank()) "" else "\n\nDétail : $why",
+                )
+            }
         }
     }
 }
