@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.ui.applist
 
+import dev.victorialauncher.lama.lastInstalled
+import dev.victorialauncher.lama.InstalledRow
 import androidx.compose.runtime.Immutable
 import dev.victorialauncher.data.AppInfo
 import dev.victorialauncher.data.EntryKind
@@ -47,6 +49,9 @@ sealed interface AppListRow {
 
     /** Several folders side by side, one line of the grid at the top of the list. */
     data class FolderLine(val folders: List<FolderRow>) : AppListRow
+
+    /** The apps installed last, all in one row of the list, between the folders and the letters. */
+    data class Installed(val apps: List<AppInfo>) : AppListRow
 }
 
 /**
@@ -298,6 +303,8 @@ fun buildAppListModel(
     iconColors: Map<String, Int>? = null,
     /** How many folders stand side by side in [foldersSection], or 0 for a row each. */
     folderColumns: Int = 0,
+    /** The apps installed last, right below the folders, or null for none. */
+    installed: InstalledRow? = null,
 ): AppListModel {
     val byColor = iconColors != null
     fun colorOf(app: AppInfo) = iconColors?.get(app.key) ?: UNKNOWN_ICON_COLOR
@@ -347,6 +354,9 @@ fun buildAppListModel(
             addFolders(folderRows)
         }
     }
+    // Part of the folders' section, so their mark on the strip leads to it too.
+    installed?.let { lastInstalled(visible, it) }?.takeIf { it.isNotEmpty() }
+        ?.let { rows += AppListRow.Installed(it) }
     // Otherwise filed by the name they were given, the way a renamed app is.
     val foldersByLetter = if (foldersSection != null || byColor) {
         emptyMap()
@@ -436,7 +446,7 @@ fun AppListModel.filtered(match: (AppInfo) -> Boolean): AppListModel {
             is AppListRow.Header -> pendingHeader = row
             // A search finds apps, and each once: a folder's apps are already under their
             // own letters.
-            is AppListRow.FolderRow, is AppListRow.FolderLine -> Unit
+            is AppListRow.FolderRow, is AppListRow.FolderLine, is AppListRow.Installed -> Unit
             is AppListRow.Entry -> if (!row.inFolder && match(row.app)) {
                 // Recorded before the heading is added, so the letter points at the heading
                 // where there is one and at its first app where there is not.

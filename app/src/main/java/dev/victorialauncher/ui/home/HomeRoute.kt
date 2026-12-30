@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.ui.home
 
+import dev.victorialauncher.lama.InstalledRow
 import dev.victorialauncher.lama.myWidgetsFromJson
 import dev.victorialauncher.lama.moveKey
 import dev.victorialauncher.lama.VaultRow
@@ -263,6 +264,12 @@ fun HomeRoute(
     // Read from the configuration so a change of language, which recreates this, is picked up.
     val japanese = LocalConfiguration.current.locales[0].language == "ja"
 
+    val installedRow = remember(lama.installedOn, lama.installedCount, lama.installedBarred, appsByKey) {
+        // This launcher itself is no news, and it is reinstalled more often than most.
+        val own = appsByKey.keys.filter { it.startsWith(context.packageName + "/") }
+        if (!lama.installedOn) null else InstalledRow(lama.installedCount, keysOf(lama.installedBarred).toSet() + own)
+    }
+
     // Grouping, sorting and flattening every installed app is too much to do in composition,
     // and it re-runs whenever a name override changes.
     val builtListModel by produceState(
@@ -279,6 +286,7 @@ fun HomeRoute(
         hideFolderApps,
         settings.iconColors,
         lama.folderGrid,
+        installedRow,
     ) {
         val apps = appsByKey.values.toList()
         val counts = if (settings.sortByUsage) launchCounts else emptyMap()
@@ -300,6 +308,7 @@ fun HomeRoute(
                 hideFolderApps = hideFolderApps,
                 iconColors = settings.iconColors,
                 folderColumns = if (lama.folderGrid) FOLDER_COLUMNS else 0,
+                installed = installedRow,
             )
         }
     }
@@ -1268,6 +1277,11 @@ fun HomeRoute(
                 sectionTopPercent = settings.sectionTopPercent,
                 fillScreen = lama.fullScreenList,
                 searchContacts = lama.contactsOn,
+                installedNames = lama.installedNames,
+                onBarInstalled = { row ->
+                    scope.launch { app.prefs.updateLama { it.copy(installedBarred = withKey(it.installedBarred, row.key, true)) } }
+                },
+                onEditInstalled = { sheet = SheetPage.INSTALLED },
                 extraRow = if (!lama.vaultOn || hiddenApps.none { it in appsByKey }) null else ({
                     VaultRow(
                         hidden = hiddenApps.mapNotNull { appsByKey[it] }.sortedBy { (nameOverrides[it.key] ?: it.label).lowercase() },

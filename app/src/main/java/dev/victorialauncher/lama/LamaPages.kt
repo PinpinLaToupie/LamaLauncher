@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.lama
 
+import androidx.compose.material.icons.filled.NewReleases
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.Lifecycle
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -626,5 +627,33 @@ internal fun MyWidgetPage(
                 }
             },
         ) { DatePicker(state) }
+    }
+}
+
+/** The apps installed last, under the folders: whether, how many, named or not, and those never there. */
+@Composable
+internal fun InstalledPage(
+    prefs: LamaPrefs,
+    onSet: (LamaPrefs) -> Unit,
+    apps: Map<String, AppInfo>,
+    displayName: (AppInfo) -> String,
+    onAdd: () -> Unit,
+) = Page {
+    Group(
+        {
+            SwitchRow(Icons.Filled.NewReleases, "Afficher les dernières téléchargées", "Sous les dossiers, dans la liste", prefs.installedOn) {
+                onSet(prefs.copy(installedOn = it))
+            }
+        },
+        { Chips("Nombre", listOf(5, 10, 15), { "$it applis" }, prefs.installedCount) { onSet(prefs.copy(installedCount = it)) } },
+        {
+            Chips("Affichage", listOf(true, false), { if (it) "Logo et nom" else "Logo seul" }, prefs.installedNames) {
+                onSet(prefs.copy(installedNames = it))
+            }
+        },
+    )
+    SectionTitle("Jamais affichées")
+    KeyList(keysOf(prefs.installedBarred), apps, displayName, "Elles restent dans la liste", onAdd) {
+        onSet(prefs.copy(installedBarred = withKey(prefs.installedBarred, it, false)))
     }
 }

@@ -57,14 +57,17 @@ const val FOLDER_TILE_EXTRA_DP = 6
 /** An icon over its name, as folders and the apps in them are shown. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Tile(
-    name: String,
+internal fun Tile(
+    /** Written under the icon, or null for the icon alone. */
+    name: String?,
     color: Color,
     lines: Int,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     highlighted: Boolean = false,
+    /** What a screen reader says of an icon standing alone. */
+    label: String? = name,
     icon: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -78,6 +81,7 @@ private fun Tile(
             .combinedClickable(
                 interactionSource = interaction,
                 indication = null,
+                onClickLabel = label.takeIf { name == null },
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
@@ -85,6 +89,7 @@ private fun Tile(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         icon()
+        if (name == null) return@Column
         Spacer(Modifier.height(6.dp))
         Text(
             name,

@@ -29,8 +29,8 @@ android {
         applicationId = "fr.lamadigital.launcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 184
-        versionName = "0.99.3-lama12"
+        versionCode = 185
+        versionName = "0.99.3-lama13"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

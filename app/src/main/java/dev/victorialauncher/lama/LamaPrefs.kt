@@ -59,6 +59,11 @@ data class LamaPrefs(
     val secondZone: String = "",
     val searchButton: Boolean = true,
     /** Whether the last apps opened stand under that button. */
+    /** The apps installed last, under the folders: how many, named or not, and those never there. */
+    val installedOn: Boolean = true,
+    val installedCount: Int = 10,
+    val installedNames: Boolean = true,
+    val installedBarred: String = "",
     val recentOn: Boolean = true,
     /** The full player with its progress bar, rather than Victoria's one line. */
     val musicFull: Boolean = true,
@@ -113,6 +118,10 @@ data class LamaPrefs(
         to[SECOND_LONGITUDE] = secondLongitude
         to[SECOND_ZONE] = secondZone
         to[SEARCH_BUTTON] = searchButton
+        to[INSTALLED_ON] = installedOn
+        to[INSTALLED_COUNT] = installedCount
+        to[INSTALLED_NAMES] = installedNames
+        to[INSTALLED_BARRED] = installedBarred
         to[RECENT_ON] = recentOn
         to[MUSIC_FULL] = musicFull
         to[VAULT_ON] = vaultOn
@@ -170,6 +179,10 @@ data class LamaPrefs(
         private val SECOND_LATITUDE = floatPreferencesKey("lama_second_latitude")
         private val SECOND_LONGITUDE = floatPreferencesKey("lama_second_longitude")
         private val SECOND_ZONE = stringPreferencesKey("lama_second_zone")
+        private val INSTALLED_ON = booleanPreferencesKey("lama_installed_on")
+        private val INSTALLED_COUNT = intPreferencesKey("lama_installed_count")
+        private val INSTALLED_NAMES = booleanPreferencesKey("lama_installed_names")
+        private val INSTALLED_BARRED = stringPreferencesKey("lama_installed_barred")
         private val RECENT_ON = booleanPreferencesKey("lama_recent_on")
         private val SEARCH_BUTTON = booleanPreferencesKey("lama_search_button")
         private val PHANTOM_CLOCK_GONE = booleanPreferencesKey("lama_phantom_clock_gone")
@@ -206,6 +219,10 @@ data class LamaPrefs(
                 secondLatitude = from[SECOND_LATITUDE] ?: base.secondLatitude,
                 secondLongitude = from[SECOND_LONGITUDE] ?: base.secondLongitude,
                 secondZone = from[SECOND_ZONE] ?: base.secondZone,
+                installedOn = from[INSTALLED_ON] ?: base.installedOn,
+                installedCount = (from[INSTALLED_COUNT] ?: base.installedCount).coerceIn(5, 15),
+                installedNames = from[INSTALLED_NAMES] ?: base.installedNames,
+                installedBarred = from[INSTALLED_BARRED] ?: base.installedBarred,
                 recentOn = from[RECENT_ON] ?: base.recentOn,
                 musicFull = from[MUSIC_FULL] ?: base.musicFull,
                 vaultOn = from[VAULT_ON] ?: base.vaultOn,

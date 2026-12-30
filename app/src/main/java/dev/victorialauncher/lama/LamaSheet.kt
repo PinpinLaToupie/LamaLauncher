@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.lama
 
+import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.ViewWeek
 import androidx.compose.material.icons.filled.MusicNote
@@ -128,6 +129,8 @@ enum class SheetPage(val title: String, val parent: SheetPage?) {
     WEATHER("Météo", ROOT),
     WEATHER_APP("Appli météo", WEATHER),
     RECENT("Dernières applis", ROOT),
+    INSTALLED("Dernières téléchargées", ROOT),
+    INSTALLED_BAR("Ne jamais afficher", INSTALLED),
     USUAL("Rangée du haut", ROOT),
     USUAL_PIN("Toujours afficher", USUAL),
     USUAL_BAR("Ne jamais afficher", USUAL),
@@ -303,6 +306,7 @@ fun LamaSheet(
                         Group(
                             { SwitchRow(Icons.Filled.Fullscreen, "Liste en plein écran", "Chaque lettre remplit l'écran", prefs.fullScreenList) { set(prefs.copy(fullScreenList = it)) } },
                             { SwitchRow(Icons.Filled.Folder, "Dossiers en grille", "$folderCount dossiers", prefs.folderGrid) { set(prefs.copy(folderGrid = it)) } },
+                            { LinkRow(Icons.Filled.NewReleases, "Dernières téléchargées", if (prefs.installedOn) "${prefs.installedCount} applis sous les dossiers" else "Masquées") { page = SheetPage.INSTALLED } },
                             { LinkRow(Icons.Filled.SortByAlpha, "Position de l'alphabet", "Hauteur de départ et de fin") { leave(onEditAlphabet) } },
                             { LinkRow(Icons.Filled.Apps, "Vague, lettres et liste") { leave { onNavigate("settings?section=APP_LIST") } } },
                         )
@@ -354,6 +358,11 @@ fun LamaSheet(
                     SheetPage.WIDGETS -> WidgetsPage(widgetIds, onRemoveWidget) { leave(onAddWidget) }
                     SheetPage.CLOCK -> ClockPage(prefs, set)
                     SheetPage.WEATHER -> WeatherPage(prefs, set, apps, displayName) { page = SheetPage.WEATHER_APP }
+                    SheetPage.INSTALLED -> InstalledPage(prefs, set, apps, displayName) { page = SheetPage.INSTALLED_BAR }
+                    SheetPage.INSTALLED_BAR -> AppPage(apps, displayName, null) {
+                        set(prefs.copy(installedBarred = withKey(prefs.installedBarred, it.key, true)))
+                        page = SheetPage.INSTALLED
+                    }
                     SheetPage.RECENT -> RecentPage(prefs, set, apps, displayName) { page = it }
                     SheetPage.USUAL -> UsualPage(prefs, set, apps, displayName) { page = it }
                     SheetPage.USUAL_PIN -> AppPage(apps, displayName, null) {

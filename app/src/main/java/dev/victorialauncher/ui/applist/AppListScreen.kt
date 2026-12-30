@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.ui.applist
 
+import dev.victorialauncher.lama.InstalledAppsGrid
 import dev.victorialauncher.lama.plain
 import dev.victorialauncher.lama.copySum
 import dev.victorialauncher.lama.SumResult
@@ -321,6 +322,10 @@ fun AppListScreen(
     searchContacts: Boolean,
     /** Under the last letter: the hidden apps, behind the phone's lock. */
     extraRow: (@Composable () -> Unit)? = null,
+    /** Whether the apps installed last carry their names, and what their menus lead to. */
+    installedNames: Boolean = true,
+    onBarInstalled: (AppInfo) -> Unit = {},
+    onEditInstalled: () -> Unit = {},
     query: String,
     onQueryChange: (String) -> Unit,
     alignment: HomeAlignment,
@@ -1406,6 +1411,7 @@ fun AppListScreen(
                         is AppListRow.Entry -> 1
                         is AppListRow.FolderRow -> 2
                         is AppListRow.FolderLine -> 3
+                        is AppListRow.Installed -> 4
                     }
                 },
             ) { index, row ->
@@ -1431,6 +1437,24 @@ fun AppListScreen(
                             onOpen = { openFolderId = it.id },
                             onEdit = onEditFolder,
                             onManage = onManageFolder,
+                        )
+                    }
+                    is AppListRow.Installed -> Column {
+                        SectionHeader("Dernières téléchargées", labelSizeSp, contentColor, alignment)
+                        InstalledAppsGrid(
+                            apps = row.apps,
+                            displayName = displayName,
+                            names = installedNames,
+                            contentColor = contentColor,
+                            iconSizeDp = iconSizeDp,
+                            favoriteKeys = favoriteKeys,
+                            favoritesEditable = favoritesEditable,
+                            onLaunch = onLaunch,
+                            onSetFavorite = onSetFavorite,
+                            onMoveToFolder = onMoveToFolder,
+                            onAppInfo = onAppInfo,
+                            onBar = onBarInstalled,
+                            onEdit = onEditInstalled,
                         )
                     }
                     is AppListRow.FolderRow -> FolderListRow(
@@ -1971,6 +1995,7 @@ private fun AppRow(
 private fun rowKey(row: AppListRow): String = when (row) {
     is AppListRow.Header -> "header:${row.text}"
     is AppListRow.FolderRow -> "folderrow:${row.folder.id}"
+    is AppListRow.Installed -> "installed"
     is AppListRow.FolderLine -> "folderline:${row.folders.first().folder.id}"
     is AppListRow.Entry -> row.section?.let { "$it:${row.app.key}" } ?: row.app.key
 }
