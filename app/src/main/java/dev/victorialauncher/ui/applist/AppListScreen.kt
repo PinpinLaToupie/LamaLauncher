@@ -1443,7 +1443,7 @@ fun AppListScreen(
                         SectionHeader("Dernières téléchargées", labelSizeSp, contentColor, alignment)
                         InstalledAppsGrid(
                             apps = row.apps,
-                            displayName = displayName,
+                            displayName = { displayName(it) },
                             names = installedNames,
                             contentColor = contentColor,
                             iconSizeDp = iconSizeDp,
