@@ -63,5 +63,22 @@ set -- $(adb exec-out uiautomator dump /dev/tty < /dev/null | grep -o 'content-d
 lp 850 1500; swipe 500 1900 500 700 250; sleep 2; shot 17b-volet 1; go "Mes widgets"; go "Créer un widget"; shot 17c-mon-widget 1
 adb shell input keyevent KEYCODE_BACK; sleep 1; go "Lecteur de musique"; shot 17d-musique 1
 adb shell input keyevent KEYCODE_HOME; sleep 1; adb shell input keyevent KEYCODE_HOME; shot 17e-accueil-widget 2
+# A second start, with an app just installed, a full widget, and then a crash on record.
+S=$(ls $ANDROID_HOME/build-tools/*/aapt2 | tail -1); S=${S%/aapt2}; J=$(ls $ANDROID_HOME/platforms/*/android.jar | tail -1)
+cat > /tmp/AndroidManifest.xml <<'M'
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.binance.essai"><uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
+<application android:label="Binance" android:hasCode="false"><activity android:name="android.app.Activity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>
+M
+$S/aapt2 link -I $J --manifest /tmp/AndroidManifest.xml -o /tmp/essai.apk
+[ -f /tmp/k.jks ] || keytool -genkeypair -keystore /tmp/k.jks -storepass android -keypass android -alias a -keyalg RSA -validity 99 -dname CN=a
+$S/zipalign -f 4 /tmp/essai.apk /tmp/essai2.apk; $S/apksigner sign --ks /tmp/k.jks --ks-pass pass:android /tmp/essai2.apk; adb install -r /tmp/essai2.apk
+restart() { adb shell am force-stop $P; adb push /tmp/prefs.pb /data/local/tmp/prefs.pb; adb shell "cp /data/local/tmp/prefs.pb $D/files/datastore/victoria_prefs.preferences_pb && chown -R $U:$U $D/files && restorecon -R $D/files"; adb shell input keyevent KEYCODE_HOME; sleep 10; }
+SUITE=1 python3 .github/ecrans/reglages.py /tmp/prefs.pb; restart; shot 18a-nouvelle-appli 1
+go Pain; lp 850 2100; swipe 500 1900 500 700 250; sleep 2; go Couleurs; shot 18b-couleurs 1
+adb shell input keyevent KEYCODE_BACK; sleep 1; for k in 1 2; do swipe 500 1900 500 900 300; sleep 1; done; go "Ranger mes applis"; shot 18c-ranger 1; go "Tout ranger"; shot 18d-range 1
+adb shell input keyevent KEYCODE_HOME; sleep 1; adb shell input keyevent KEYCODE_HOME; shot 18e-accueil 2
+adb shell "printf 'LamaLauncher essai\nthread: main\n\njava.lang.IllegalStateException: essai\n' > $D/files/last_crash.txt; chown $U:$U $D/files/last_crash.txt"
+restart; shot 18f-plantage 1; go "Envoyer le rapport"; shot 18g-envoi 3
+adb shell input keyevent KEYCODE_HOME; sleep 1
 adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$P; shot 17-logo 12
 echo "--- crash"; adb logcat -d -b crash | tail -60

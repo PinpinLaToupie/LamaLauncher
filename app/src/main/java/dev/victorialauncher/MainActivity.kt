@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher
 
+import dev.victorialauncher.lama.rememberWallpaperTint
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.os.Build
@@ -166,7 +167,8 @@ class MainActivity : ComponentActivity() {
             }
 
             val lama by app.prefs.lama.collectAsState(initial = LamaPrefs())
-            VictoriaTheme(font = font, fontFile = fontFile, accent = lama.accent, mode = lama.themeMode) {
+            val tint = rememberWallpaperTint(lama.wallpaperColors)
+            VictoriaTheme(font = font, fontFile = fontFile, accent = tint?.app ?: lama.accent, mode = lama.themeMode) {
                 CompositionLocalProvider(LocalIconConfig provides iconConfig) {
                     VictoriaNavHost(
                         app = app,

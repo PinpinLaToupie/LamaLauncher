@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.ui
 
+import androidx.compose.ui.graphics.Color
+import dev.victorialauncher.lama.rememberWallpaperTint
 import dev.victorialauncher.lama.Vault
 import android.app.Activity.RESULT_OK
 import android.appwidget.AppWidgetManager
@@ -439,7 +441,10 @@ fun VictoriaNavHost(
     val hasCustomLayout by app.prefs.hasCustomLayout.collectAsState(initial = true)
     val hasCustomFavoritesTop by app.prefs.hasCustomFavoritesTop.collectAsState(initial = true)
     var settingsTick by remember { mutableIntStateOf(0) }
-    val contentColor = rememberContentColor(textColorMode, textColorCustom)
+    val lamaPrefs by app.prefs.lama.collectAsState(initial = LamaPrefs())
+    val wallpaperTint = rememberWallpaperTint(lamaPrefs.wallpaperColors)
+    val ownContentColor = rememberContentColor(textColorMode, textColorCustom)
+    val contentColor = wallpaperTint?.let { Color(it.text) } ?: ownContentColor
 
     // The status bar icons were always light, which a light wallpaper swallows (#229). Over the
     // home screen they take the text's lead; over the settings screens, the theme's. The
@@ -447,7 +452,6 @@ fun VictoriaNavHost(
     // light strip behind it (#232), and its gesture handle already adapts on its own.
     val backStackEntry by navController.currentBackStackEntryAsState()
     val onHome = backStackEntry?.destination?.route == "home"
-    val lamaPrefs by app.prefs.lama.collectAsState(initial = LamaPrefs())
     val systemDark = when (lamaPrefs.themeMode) {
         ThemeMode.SYSTEME -> isSystemInDarkTheme()
         ThemeMode.CLAIR -> false

@@ -1,6 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.lama
 
+import java.time.format.DateTimeFormatter
+import java.io.File
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.Image
+import android.os.Build
+import android.net.Uri
+import android.graphics.ImageDecoder
+import android.graphics.BitmapFactory
+import android.graphics.Bitmap
 import android.content.Context
 import android.os.BatteryManager
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -54,7 +76,13 @@ data class MyWidget(
     val untilAt: Long = 0L,
     val untilLabel: String = "",
     val apps: List<String> = emptyList(),
+    val forecast: Boolean = false,
+    val tasks: List<Task> = emptyList(),
+    /** When its photo was chosen, 0 without one. The picture itself is a file of ours. */
+    val photoAt: Long = 0L,
 )
+
+data class Task(val text: String, val done: Boolean = false)
 
 const val MY_WIDGET_APPS = 5
 
@@ -72,6 +100,11 @@ fun myWidgetsFromJson(text: String): List<MyWidget> = runCatching {
             untilAt = o.optLong("until"),
             untilLabel = o.optString("untilLabel"),
             apps = if (apps == null) emptyList() else (0 until apps.length()).map { apps.getString(it) },
+            forecast = o.optBoolean("forecast"),
+            tasks = o.optJSONArray("tasks")?.let { list ->
+                (0 until list.length()).map { list.getJSONObject(it) }.map { Task(it.getString("t"), it.optBoolean("d")) }
+            }.orEmpty(),
+            photoAt = o.optLong("photo"),
         )
     }
 }.getOrDefault(emptyList())
@@ -82,6 +115,8 @@ fun myWidgetsToJson(all: List<MyWidget>): String = JSONArray().apply {
             JSONObject()
                 .put("id", w.id).put("title", w.title).put("clock", w.clock).put("battery", w.battery)
                 .put("note", w.note).put("until", w.untilAt).put("untilLabel", w.untilLabel)
+                .put("forecast", w.forecast).put("photo", w.photoAt)
+                .put("tasks", JSONArray().apply { w.tasks.forEach { put(JSONObject().put("t", it.text).put("d", it.done)) } })
                 .put("apps", JSONArray().apply { w.apps.forEach { put(it) } }),
         )
     }
@@ -118,6 +153,8 @@ fun MyWidgetCard(
     apps: Map<String, AppInfo>,
     color: Color,
     iconSizeDp: Int,
+    fahrenheit: Boolean,
+    onTasks: (List<Task>) -> Unit,
     onLaunch: (AppInfo) -> Unit,
     onEdit: () -> Unit,
 ) {
@@ -135,6 +172,7 @@ fun MyWidgetCard(
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (widget.photoAt != 0L) WidgetPhoto(widget)
         if (widget.title.isNotBlank()) {
             Text(widget.title, color = color.copy(alpha = 0.8f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
         }
@@ -148,6 +186,7 @@ fun MyWidgetCard(
                 )
             }
         }
+        if (widget.forecast) ForecastRow(color, fahrenheit)
         if (widget.battery) {
             remember(minute) { batteryOf(context) }?.let { (level, charging) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -166,6 +205,29 @@ fun MyWidgetCard(
             }
         }
         if (widget.note.isNotBlank()) Text(widget.note, color = color, fontSize = 16.sp, lineHeight = 22.sp)
+        widget.tasks.forEachIndexed { i, task ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .toggleable(task.done, role = Role.Checkbox) { on ->
+                        onTasks(widget.tasks.mapIndexed { k, t -> if (k == i) t.copy(done = on) else t })
+                    }
+                    .padding(vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    if (task.done) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                    contentDescription = null, tint = color, modifier = Modifier.size(22.dp),
+                )
+                Text(
+                    task.text,
+                    color = color.copy(alpha = if (task.done) 0.55f else 1f), fontSize = 16.sp,
+                    textDecoration = if (task.done) TextDecoration.LineThrough else null,
+                    modifier = Modifier.padding(start = 12.dp),
+                )
+            }
+        }
         val shown = widget.apps.mapNotNull { apps[it] }
         if (shown.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -174,5 +236,71 @@ fun MyWidgetCard(
                 }
             }
         }
+    }
+}
+
+/** The next five days where the phone is, from the forecast the header already keeps. */
+@Composable
+private fun ForecastRow(color: Color, fahrenheit: Boolean) {
+    val weather by WeatherRepository.weather(WeatherRepository.Slot.HERE).collectAsState()
+    val days = weather?.days.orEmpty().filter { it.date >= LocalDate.now().toString() }.take(5)
+    if (days.isEmpty()) {
+        Text("Active la météo dans les réglages pour voir les prévisions.", color = color.copy(alpha = 0.8f), fontSize = 14.sp)
+        return
+    }
+    Row(Modifier.fillMaxWidth()) {
+        days.forEachIndexed { i, day ->
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                val name = LocalDate.parse(day.date).format(DateTimeFormatter.ofPattern("EEE", Locale.FRENCH)).trimEnd('.')
+                Text(if (i == 0) "auj" else name, color = color.copy(alpha = 0.75f), fontSize = 13.sp)
+                Icon(day.sky.icon(), contentDescription = day.sky.label, tint = color, modifier = Modifier.padding(vertical = 5.dp).size(24.dp))
+                Text(degrees(day.max, fahrenheit), color = color, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(degrees(day.min, fahrenheit), color = color.copy(alpha = 0.65f), fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+/** The pictures of the widgets, copied so they outlive the permission to read the originals. */
+object WidgetPhotos {
+    private const val MAX_PX = 1400
+
+    fun file(context: Context, id: String) = File(File(context.filesDir, "mes_widgets"), "$id.jpg")
+
+    suspend fun keep(context: Context, id: String, from: Uri): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val picture = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, from)) { decoder, info, _ ->
+                    val scale = MAX_PX.toFloat() / maxOf(info.size.width, info.size.height)
+                    if (scale < 1f) decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                }
+            } else {
+                context.contentResolver.openInputStream(from).use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 4 }) }!!
+            }
+            val file = file(context, id)
+            file.parentFile?.mkdirs()
+            file.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+        }.getOrDefault(false)
+    }
+
+    fun drop(context: Context, id: String) {
+        runCatching { file(context, id).delete() }
+    }
+}
+
+@Composable
+private fun WidgetPhoto(widget: MyWidget) {
+    val context = LocalContext.current
+    val picture by produceState<ImageBitmap?>(null, widget.id, widget.photoAt) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { BitmapFactory.decodeFile(WidgetPhotos.file(context, widget.id).path)?.asImageBitmap() }.getOrNull()
+        }
+    }
+    picture?.let {
+        Image(
+            it, contentDescription = null, contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(18.dp)),
+        )
     }
 }

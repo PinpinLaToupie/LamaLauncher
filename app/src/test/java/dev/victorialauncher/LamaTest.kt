@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher
 
+import dev.victorialauncher.lama.tintFrom
+import dev.victorialauncher.lama.suggestFolder
+import dev.victorialauncher.lama.contrast
+import dev.victorialauncher.lama.Task
+import dev.victorialauncher.lama.FolderTraits
+import dev.victorialauncher.lama.AppTraits
 import dev.victorialauncher.lama.BUILT_IN_THEMES
 import dev.victorialauncher.lama.Habits
 import dev.victorialauncher.lama.SwipeTarget
@@ -92,6 +98,52 @@ class LamaTest {
         assertEquals("Il y a 3 j", countdownTo(at(-3), today, utc))
         assertEquals("3:07", clockOf(187_000))
         assertEquals("1:02:09", clockOf(3_729_000))
+    }
+
+    @Test
+    fun foldersForNewApps() {
+        fun app(pkg: String, label: String, category: Int = -1) = AppTraits(pkg, label, category)
+        val folders = listOf(
+            FolderTraits("jeux", "Jeux", listOf(app("a.b", "Zelda", 0))),
+            FolderTraits("crypto", "Crypto", emptyList()),
+            FolderTraits("bouffe", "Bouffe", emptyList()),
+            FolderTraits("google", "Google", emptyList()),
+            FolderTraits("video", "Vidéo", emptyList()),
+            FolderTraits("ia", "IA", emptyList()),
+            FolderTraits("pokemon", "Pokémon", listOf(app("com.nianticlabs.pokemongo", "Pokémon GO", 0))),
+            FolderTraits("clients", "Clients", listOf(app("fr.hognon.app", "Hognon"))),
+        )
+        fun idea(pkg: String, label: String, category: Int = -1) = suggestFolder(app(pkg, label, category), folders)
+        assertEquals("crypto", idea("com.binance.dev", "Binance"))
+        assertEquals("bouffe", idea("com.ubercab.eats", "Uber Eats burger"))
+        assertEquals("jeux", idea("com.supercell.clashroyale", "Clash Royale", 0))
+        assertEquals("video", idea("com.google.android.youtube", "YouTube", 2))
+        assertEquals("google", idea("com.google.android.keep", "Keep"))
+        assertEquals("ia", idea("com.anthropic.claude", "Claude"))
+        assertEquals("pokemon", idea("jp.pokemon.pokemontcgp", "Pokémon TCG Pocket", 0))
+        assertEquals("clients", idea("fr.hognon.devis", "Devis"))
+        assertNull(idea("com.inconnu.truc", "Truc"))
+        assertNull(idea("com.media.aiguille", "Aiguille"))
+    }
+
+    @Test
+    fun wallpaperColorsStayReadable() {
+        assertNull(tintFrom(emptyList()))
+        val grounds = listOf(0xFF1B5C93, 0xFFF5F1E8, 0xFF0A0A0A, 0xFFFFFFFF, 0xFFE0A21B, 0xFF7F7F7F, 0xFF2E7D32).map { it.toInt() }
+        for (ground in grounds) {
+            val tint = tintFrom(listOf(ground, 0xFFD9661F.toInt()))!!
+            assertTrue("texte sur ${Integer.toHexString(ground)}", contrast(tint.text, ground) >= 3.0)
+            assertTrue("accent sur ${Integer.toHexString(ground)}", contrast(tint.second, ground) >= 3.0)
+        }
+        assertEquals(21.0, contrast(0xFFFFFFFF.toInt(), 0xFF000000.toInt()), 0.01)
+    }
+
+    @Test
+    fun widgetTasks() {
+        val stored = withWidget("", "a") { it.copy(forecast = true, photoAt = 5, tasks = listOf(Task("Pain"), Task("Lait", true))) }
+        assertEquals(listOf(MyWidget("a", forecast = true, photoAt = 5, tasks = listOf(Task("Pain"), Task("Lait", true)))), myWidgetsFromJson(stored))
+        // As stored before there were tasks.
+        assertEquals(listOf(MyWidget("b", clock = true)), myWidgetsFromJson("""[{"id":"b","clock":true}]"""))
     }
 
     @Test

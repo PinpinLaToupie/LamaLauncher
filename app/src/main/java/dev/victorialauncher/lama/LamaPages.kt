@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.lama
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.activity.result.PickVisualMediaRequest
+import android.widget.Toast
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.Lifecycle
@@ -535,7 +543,7 @@ internal fun MyWidgetsPage(prefs: LamaPrefs, onSet: (LamaPrefs) -> Unit, onOpen:
     val rows = all.mapIndexed<MyWidget, @Composable () -> Unit> { i, w ->
         {
             val parts = listOfNotNull(
-                "heure".takeIf { w.clock }, "batterie".takeIf { w.battery }, "compte à rebours".takeIf { w.untilAt != 0L },
+                "heure".takeIf { w.clock }, "météo".takeIf { w.forecast }, "photo".takeIf { w.photoAt != 0L }, "tâches".takeIf { w.tasks.isNotEmpty() }, "batterie".takeIf { w.battery }, "compte à rebours".takeIf { w.untilAt != 0L },
                 "note".takeIf { w.note.isNotBlank() }, "${w.apps.size} applis".takeIf { w.apps.isNotEmpty() },
             )
             LinkRow(Icons.Filled.Dashboard, w.title.ifBlank { "Widget ${i + 1}" }, parts.joinToString(", ").ifEmpty { "Vide" }) { onOpen(w.id) }
@@ -573,6 +581,26 @@ internal fun MyWidgetPage(
     var note by remember(id) { mutableStateOf(widget.note) }
     var label by remember(id) { mutableStateOf(widget.untilLabel) }
     var picking by remember { mutableStateOf(false) }
+    var task by remember(id) { mutableStateOf("") }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                if (WidgetPhotos.keep(context, id, uri)) {
+                    save { it.copy(photoAt = System.currentTimeMillis()) }
+                } else {
+                    Toast.makeText(context, "Cette photo n'a pas pu être lue", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+    fun addTask() {
+        val text = task.trim()
+        if (text.isEmpty()) return
+        save { it.copy(tasks = it.tasks + Task(text)) }
+        task = ""
+    }
     val field = Modifier.fillMaxWidth().padding(bottom = 12.dp)
     OutlinedTextField(
         title, { title = it; save { w -> w.copy(title = it) } }, label = { Text("Titre, si tu veux") },
@@ -580,6 +608,22 @@ internal fun MyWidgetPage(
     )
     Group(
         { SwitchRow(Icons.Filled.Schedule, "Heure et date", null, widget.clock) { on -> save { it.copy(clock = on) } } },
+        {
+            SwitchRow(Icons.Filled.WbSunny, "Météo sur 5 jours", if (prefs.hasCity && prefs.weatherOn) null else "Active d'abord la météo", widget.forecast) { on ->
+                save { it.copy(forecast = on) }
+            }
+        },
+        {
+            LinkRow(Icons.Filled.Image, if (widget.photoAt == 0L) "Ajouter une photo" else "Changer la photo") {
+                pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }
+        },
+        *(if (widget.photoAt == 0L) emptyArray() else arrayOf<@Composable () -> Unit>({
+            LinkRow(Icons.Filled.Delete, "Retirer la photo") {
+                WidgetPhotos.drop(context, id)
+                save { it.copy(photoAt = 0L) }
+            }
+        })),
         { SwitchRow(Icons.Filled.BatteryFull, "Batterie", null, widget.battery) { on -> save { it.copy(battery = on) } } },
         {
             LinkRow(
@@ -598,6 +642,36 @@ internal fun MyWidgetPage(
         note, { note = it; save { w -> w.copy(note = it) } }, label = { Text("Note") },
         minLines = 2, shape = RoundedCornerShape(20.dp), modifier = field,
     )
+    SectionTitle("Tâches à cocher")
+    OutlinedTextField(
+        task, { task = it }, label = { Text("Nouvelle tâche") }, singleLine = true,
+        shape = RoundedCornerShape(20.dp), modifier = field,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, capitalization = KeyboardCapitalization.Sentences),
+        keyboardActions = KeyboardActions(onDone = { addTask() }),
+        trailingIcon = {
+            IconButton(onClick = { addTask() }) { Icon(Icons.Filled.Add, contentDescription = "Ajouter la tâche") }
+        },
+    )
+    if (widget.tasks.isNotEmpty()) {
+        Group(
+            *widget.tasks.mapIndexed<Task, @Composable () -> Unit> { i, t ->
+                {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(t.text, color = if (t.done) quietColor() else Color.Unspecified, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { save { w -> w.copy(tasks = w.tasks.filterIndexed { k, _ -> k != i }) } }) {
+                            Icon(Icons.Filled.Close, contentDescription = "Retirer ${t.text}", tint = quietColor())
+                        }
+                    }
+                }
+            }.toTypedArray(),
+            *(if (widget.tasks.none { it.done }) emptyArray() else arrayOf<@Composable () -> Unit>({
+                LinkRow(Icons.Filled.Delete, "Effacer les tâches cochées") { save { w -> w.copy(tasks = w.tasks.filterNot { it.done }) } }
+            })),
+        )
+    }
     SectionTitle("Applis, ${MY_WIDGET_APPS} au plus")
     KeyList(
         widget.apps, apps, displayName,
@@ -607,6 +681,7 @@ internal fun MyWidgetPage(
     ) { key -> save { it.copy(apps = it.apps - key) } }
     Group({
         LinkRow(Icons.Filled.Delete, "Supprimer ce widget") {
+            WidgetPhotos.drop(context, id)
             onSet(prefs.copy(myWidgets = myWidgetsToJson(myWidgetsFromJson(prefs.myWidgets).filterNot { it.id == id })))
             onGone()
         }

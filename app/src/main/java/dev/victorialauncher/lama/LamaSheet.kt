@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.lama
 
+import dev.victorialauncher.data.Folder
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.ViewWeek
@@ -130,6 +133,9 @@ enum class SheetPage(val title: String, val parent: SheetPage?) {
     WEATHER_APP("Appli météo", WEATHER),
     RECENT("Dernières applis", ROOT),
     INSTALLED("Dernières téléchargées", ROOT),
+    TIDY("Ranger mes applis", ROOT),
+    TIDY_PICK("Quel dossier ?", TIDY),
+    REPORT("Signaler un problème", ROOT),
     INSTALLED_BAR("Ne jamais afficher", INSTALLED),
     USUAL("Rangée du haut", ROOT),
     USUAL_PIN("Toujours afficher", USUAL),
@@ -163,6 +169,10 @@ fun LamaSheet(
     onSetPrefs: ((LamaPrefs) -> LamaPrefs) -> Unit,
     widgetIds: List<Int>,
     onRemoveWidget: (Int) -> Unit,
+    tidyIdeas: List<TidyIdea>,
+    folders: List<Folder>,
+    onFile: (Map<String, String>) -> Unit,
+    onUnfile: (Map<String, String>) -> Unit,
     /** The look in use, to show which theme it is and to save it as one. */
     theme: LamaTheme,
     onApplyTheme: (LamaTheme) -> Unit,
@@ -195,6 +205,7 @@ fun LamaSheet(
     onSetMusic: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var tidyKey by remember { mutableStateOf("") }
     var widgetId by remember { mutableStateOf(startWidget.orEmpty()) }
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val scope = rememberCoroutineScope()
@@ -306,6 +317,10 @@ fun LamaSheet(
                         Group(
                             { SwitchRow(Icons.Filled.Fullscreen, "Liste en plein écran", "Chaque lettre remplit l'écran", prefs.fullScreenList) { set(prefs.copy(fullScreenList = it)) } },
                             { SwitchRow(Icons.Filled.Folder, "Dossiers en grille", "$folderCount dossiers", prefs.folderGrid) { set(prefs.copy(folderGrid = it)) } },
+                            {
+                                val ready = tidyIdeas.count { it.folderId != null }
+                                LinkRow(Icons.Filled.CreateNewFolder, "Ranger mes applis", if (ready == 0) "Un dossier proposé pour chaque nouvelle appli" else "$ready à ranger dans tes dossiers") { page = SheetPage.TIDY }
+                            },
                             { LinkRow(Icons.Filled.NewReleases, "Dernières téléchargées", if (prefs.installedOn) "${prefs.installedCount} applis sous les dossiers" else "Masquées") { page = SheetPage.INSTALLED } },
                             { LinkRow(Icons.Filled.SortByAlpha, "Position de l'alphabet", "Hauteur de départ et de fin") { leave(onEditAlphabet) } },
                             { LinkRow(Icons.Filled.Apps, "Vague, lettres et liste") { leave { onNavigate("settings?section=APP_LIST") } } },
@@ -326,6 +341,7 @@ fun LamaSheet(
                         Group(
                             { LinkRow(Icons.Filled.SystemUpdate, "Mises à jour", "Version ${BuildConfig.VERSION_NAME.substringAfterLast('-')}") { page = SheetPage.UPDATES } },
                             { LinkRow(Icons.Filled.Save, "Sauvegarde", if (AutoBackup.folder(context) == null) "Automatique ou à la main" else "Automatique, chaque semaine") { page = SheetPage.BACKUP } },
+                            { LinkRow(Icons.Filled.BugReport, "Signaler un problème", "Envoyer un rapport de plantage") { page = SheetPage.REPORT } },
                             { LinkRow(Icons.Filled.Settings, "Tous les réglages", "Avec la recherche") { leave { onNavigate("settings") } } },
                         )
                     }
@@ -341,6 +357,21 @@ fun LamaSheet(
                         )
                     }
                     SheetPage.COLORS -> Page {
+                        Group({
+                            SwitchRow(
+                                Icons.Filled.Wallpaper, "Suivre le fond d'écran", "Horloge, textes et réglages, toujours lisibles",
+                                prefs.wallpaperColors,
+                            ) { set(prefs.copy(wallpaperColors = it)) }
+                        })
+                        if (prefs.wallpaperColors) {
+                            Text(
+                                "Tes propres couleurs sont gardées : elles reviennent si tu coupes ce réglage.",
+                                color = quietColor(), fontSize = 14.sp, lineHeight = 20.sp,
+                                modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 12.dp),
+                            )
+                            Group({ Chips("Réglages et menus", ThemeMode.entries, { it.label }, prefs.themeMode) { set(prefs.copy(themeMode = it)) } })
+                            return@Page
+                        }
                         Group(
                             { ColorChoice("Couleur de l'appli", ACCENTS, prefs.accent) { set(prefs.copy(accent = it)) } },
                             { Chips("Réglages et menus", ThemeMode.entries, { it.label }, prefs.themeMode) { set(prefs.copy(themeMode = it)) } },
@@ -358,6 +389,15 @@ fun LamaSheet(
                     SheetPage.WIDGETS -> WidgetsPage(widgetIds, onRemoveWidget) { leave(onAddWidget) }
                     SheetPage.CLOCK -> ClockPage(prefs, set)
                     SheetPage.WEATHER -> WeatherPage(prefs, set, apps, displayName) { page = SheetPage.WEATHER_APP }
+                    SheetPage.TIDY -> TidyPage(prefs, set, tidyIdeas, folders, displayName, onFile, onUnfile) {
+                        tidyKey = it.key
+                        page = SheetPage.TIDY_PICK
+                    }
+                    SheetPage.TIDY_PICK -> TidyPickPage(folders) {
+                        onFile(mapOf(tidyKey to it.id))
+                        page = SheetPage.TIDY
+                    }
+                    SheetPage.REPORT -> ReportPage()
                     SheetPage.INSTALLED -> InstalledPage(prefs, set, apps, displayName) { page = SheetPage.INSTALLED_BAR }
                     SheetPage.INSTALLED_BAR -> AppPage(apps, displayName, null) {
                         set(prefs.copy(installedBarred = withKey(prefs.installedBarred, it.key, true)))

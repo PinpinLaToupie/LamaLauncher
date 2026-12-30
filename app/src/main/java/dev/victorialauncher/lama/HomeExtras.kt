@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.lama
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.filled.BugReport
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,6 +62,12 @@ fun HomeExtras(
     /** Room the letters take on each side, where a card would otherwise run under them. */
     stripStartDp: Int,
     stripEndDp: Int,
+    onTasks: (String, List<Task>) -> Unit,
+    /** The app just installed and the name of the folder offered for it. */
+    newcomer: Pair<AppInfo, String>?,
+    onFileNewcomer: () -> Unit,
+    onOtherFolder: () -> Unit,
+    onLeaveNewcomer: () -> Unit,
 ) {
     val context = LocalContext.current
     val now = rememberNow()
@@ -106,6 +117,27 @@ fun HomeExtras(
                 PlainText { Text("${found.release.name.ifBlank { "Nouvelle version" }} est prête", color = ink, fontSize = 15.sp) }
             }
         }
+        var crashed by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { crashed = withContext(Dispatchers.IO) { Report.unseen(context) } }
+        Column(Modifier.padding(start = stripStartDp.dp, end = stripEndDp.dp)) {
+            if (crashed) {
+                HomeNotice(
+                    text = "LamaLauncher s'est arrêté tout seul.",
+                    action = "Envoyer le rapport",
+                    onAction = { crashed = false; Report.send(context) },
+                    onDismiss = { crashed = false; Report.markSeen(context) },
+                ) { Icon(Icons.Filled.BugReport, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+            } else if (newcomer != null) {
+                HomeNotice(
+                    text = "Ranger ${displayName(newcomer.first)} dans « ${newcomer.second} » ?",
+                    action = "Ranger",
+                    onAction = onFileNewcomer,
+                    onDismiss = onLeaveNewcomer,
+                    other = "Autre dossier",
+                    onOther = onOtherFolder,
+                ) { AppIcon(newcomer.first, 38) }
+            }
+        }
         if (prefs.habitMode == HabitMode.RANGEE && usual.isNotEmpty()) {
             Row(
                 Modifier.padding(top = 8.dp, bottom = 4.dp),
@@ -118,7 +150,9 @@ fun HomeExtras(
         }
         Column(Modifier.padding(start = stripStartDp.dp, end = stripEndDp.dp)) {
             myWidgets.forEach { widget ->
-                MyWidgetCard(widget, apps, contentColor, iconSizeDp, onLaunch) { onEditWidget(widget.id) }
+                MyWidgetCard(
+                    widget, apps, contentColor, iconSizeDp, prefs.fahrenheit, { onTasks(widget.id, it) }, onLaunch,
+                ) { onEditWidget(widget.id) }
             }
         }
     }

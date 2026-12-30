@@ -1,5 +1,5 @@
 """Writes a settings store for the emulator: folders, favorites and the options under test."""
-import json, struct, subprocess, sys
+import json, os, struct, subprocess, sys
 
 def varint(n):
     out = b""
@@ -29,7 +29,7 @@ out = subprocess.run(
     ["adb", "shell", "cmd", "package", "query-activities", "--brief",
      "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER"],
     capture_output=True, text=True).stdout
-apps = sorted({key(l) for l in out.splitlines() if "/" in l and "lamadigital" not in l})
+apps = sorted({key(l) for l in out.splitlines() if "/" in l and "lamadigital" not in l and "binance" not in l})
 print(len(apps), "apps", file=sys.stderr)
 names = ("Banque Bouffe Code Crypto Film Google IA Jeux Maison Microsoft Musique Outils Photo Pokémon Pro Radio "
          "Réseaux Samsung Santé Shopping Sport Transport Vidéo Voyage").split()
@@ -50,4 +50,10 @@ prefs = {
     "lama_habits_json": json.dumps({f"{d}{h}": {a: 5 for a in apps[3:8]} for d in "sw" for h in range(6)}),
     "lama_weather_city": "Paris", "lama_weather_latitude": 48.85, "lama_weather_longitude": 2.35,
 }
+if os.environ.get("SUITE"):
+    prefs.update({
+        "lama_wallpaper_colors": True, "lama_clock_size": 100, "lama_clock_layout": "LIGNE",
+        "lama_my_widgets": json.dumps([{"id": "w1", "title": "Aujourd'hui", "forecast": True,
+                                        "tasks": [{"t": "Pain", "d": False}, {"t": "Appeler Hélène", "d": True}]}]),
+    })
 open(sys.argv[1], "wb").write(b"".join(field(1, field(1, k.encode()) + field(2, value(v))) for k, v in prefs.items()))

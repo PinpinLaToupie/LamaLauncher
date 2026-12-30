@@ -30,7 +30,11 @@ jobs:
       # Named outright: left to itself, the Android plugin may look for its key in another folder,
       # and quietly make a new one there at each build.
       - name: Use the signing key
+        env:
+          CLE: ${{ secrets.LAMA_CLE }}
         run: |
+          mkdir -p ~/.android
+          if [ -n "$CLE" ]; then echo "$CLE" | base64 -d > ~/.android/debug.keystore; fi
           [ -f ~/.android/debug.keystore ] || { echo "La clé de signature n'est plus dans le cache."; exit 1; }
           printf 'storeFile=%s\nstorePassword=android\nkeyAlias=androiddebugkey\nkeyPassword=android\n' \
             "$HOME/.android/debug.keystore" > keystore.properties

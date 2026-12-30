@@ -64,6 +64,12 @@ data class LamaPrefs(
     val installedCount: Int = 10,
     val installedNames: Boolean = true,
     val installedBarred: String = "",
+    /** Text, clock and settings in colors drawn from the wallpaper. */
+    val wallpaperColors: Boolean = false,
+    /** A folder is offered on the home screen for each app just installed. */
+    val tidyOn: Boolean = true,
+    /** Apps not to be offered a folder; one key to a line. */
+    val tidyIgnored: String = "",
     val recentOn: Boolean = true,
     /** The full player with its progress bar, rather than Victoria's one line. */
     val musicFull: Boolean = true,
@@ -122,6 +128,9 @@ data class LamaPrefs(
         to[INSTALLED_COUNT] = installedCount
         to[INSTALLED_NAMES] = installedNames
         to[INSTALLED_BARRED] = installedBarred
+        to[WALLPAPER_COLORS] = wallpaperColors
+        to[TIDY_ON] = tidyOn
+        to[TIDY_IGNORED] = tidyIgnored
         to[RECENT_ON] = recentOn
         to[MUSIC_FULL] = musicFull
         to[VAULT_ON] = vaultOn
@@ -183,6 +192,9 @@ data class LamaPrefs(
         private val INSTALLED_COUNT = intPreferencesKey("lama_installed_count")
         private val INSTALLED_NAMES = booleanPreferencesKey("lama_installed_names")
         private val INSTALLED_BARRED = stringPreferencesKey("lama_installed_barred")
+        private val WALLPAPER_COLORS = booleanPreferencesKey("lama_wallpaper_colors")
+        private val TIDY_ON = booleanPreferencesKey("lama_tidy_on")
+        private val TIDY_IGNORED = stringPreferencesKey("lama_tidy_ignored")
         private val RECENT_ON = booleanPreferencesKey("lama_recent_on")
         private val SEARCH_BUTTON = booleanPreferencesKey("lama_search_button")
         private val PHANTOM_CLOCK_GONE = booleanPreferencesKey("lama_phantom_clock_gone")
@@ -223,6 +235,9 @@ data class LamaPrefs(
                 installedCount = (from[INSTALLED_COUNT] ?: base.installedCount).coerceIn(5, 15),
                 installedNames = from[INSTALLED_NAMES] ?: base.installedNames,
                 installedBarred = from[INSTALLED_BARRED] ?: base.installedBarred,
+                wallpaperColors = from[WALLPAPER_COLORS] ?: base.wallpaperColors,
+                tidyOn = from[TIDY_ON] ?: base.tidyOn,
+                tidyIgnored = from[TIDY_IGNORED] ?: base.tidyIgnored,
                 recentOn = from[RECENT_ON] ?: base.recentOn,
                 musicFull = from[MUSIC_FULL] ?: base.musicFull,
                 vaultOn = from[VAULT_ON] ?: base.vaultOn,

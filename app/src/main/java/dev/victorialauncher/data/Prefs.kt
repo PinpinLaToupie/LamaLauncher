@@ -1345,6 +1345,29 @@ class Prefs(private val context: Context) {
         }
     }
 
+    /** Puts each app key in the folder given for it, all in one write. */
+    suspend fun fileApps(places: Map<String, String>) {
+        context.dataStore.edit { pref ->
+            pref[Keys.FOLDERS] = foldersToJson(
+                foldersFromJson(pref[Keys.FOLDERS]).map { folder ->
+                    val more = places.filterValues { it == folder.id }.keys - folder.apps.toSet()
+                    if (more.isEmpty()) folder else folder.copy(apps = folder.apps + more)
+                }
+            )
+        }
+    }
+
+    /** Takes back what [fileApps] did. */
+    suspend fun unfileApps(places: Map<String, String>) {
+        context.dataStore.edit { pref ->
+            pref[Keys.FOLDERS] = foldersToJson(
+                foldersFromJson(pref[Keys.FOLDERS]).map { folder ->
+                    folder.copy(apps = folder.apps.filterNot { places[it] == folder.id })
+                }
+            )
+        }
+    }
+
     /** Changes one folder in place, leaving the rest of the list as it was. */
     private suspend fun updateFolder(folderId: String, change: (Folder) -> Folder) {
         context.dataStore.edit { pref ->

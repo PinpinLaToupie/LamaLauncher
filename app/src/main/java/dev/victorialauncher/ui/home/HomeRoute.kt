@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.ui.home
 
+import dev.victorialauncher.lama.withWidget
+import dev.victorialauncher.lama.NEW_APP_MS
+import dev.victorialauncher.lama.rememberTidyIdeas
+import dev.victorialauncher.lama.tinted
+import dev.victorialauncher.lama.rememberWallpaperTint
 import dev.victorialauncher.lama.InstalledRow
 import dev.victorialauncher.lama.myWidgetsFromJson
 import dev.victorialauncher.lama.moveKey
@@ -264,6 +269,15 @@ fun HomeRoute(
     // Read from the configuration so a change of language, which recreates this, is picked up.
     val japanese = LocalConfiguration.current.locales[0].language == "ja"
 
+    val tint = rememberWallpaperTint(lama.wallpaperColors)
+    val settled = remember(favorites, hiddenApps) { favorites.mapTo(HashSet()) { it.token } + hiddenApps }
+    val tidyIdeas by rememberTidyIdeas(appsByKey, folders, settled)
+    val newcomer = remember(tidyIdeas, lama.tidyOn, lama.tidyIgnored) {
+        val since = System.currentTimeMillis() - NEW_APP_MS
+        val ignored = keysOf(lama.tidyIgnored)
+        if (!lama.tidyOn) null
+        else tidyIdeas.firstOrNull { it.folderId != null && it.app.installedAt > since && it.app.key !in ignored }
+    }
     val installedRow = remember(lama.installedOn, lama.installedCount, lama.installedBarred, appsByKey) {
         // This launcher itself is no news, and it is reinstalled more often than most.
         val own = appsByKey.keys.filter { it.startsWith(context.packageName + "/") }
@@ -1118,7 +1132,7 @@ fun HomeRoute(
                 header = {
                     Column {
                     HomeHeader(
-                        prefs = lama,
+                        prefs = lama.tinted(tint),
                         apps = appsByKey,
                         contentColor = settings.contentColor,
                         alignment = settings.alignment,
@@ -1142,6 +1156,21 @@ fun HomeRoute(
                         stripStartDp = if (stripAlwaysVisible && settings.edgeSide == EdgeSide.LEFT) 26 else 0,
                         stripEndDp = if (stripAlwaysVisible && settings.edgeSide != EdgeSide.LEFT) 26 else 0,
                         onEditWidget = { widgetToEdit = it; sheet = SheetPage.MY_WIDGET },
+                        onTasks = { id, tasks ->
+                            scope.launch {
+                                app.prefs.updateLama { it2 -> it2.copy(myWidgets = withWidget(it2.myWidgets, id) { it.copy(tasks = tasks) }) }
+                            }
+                        },
+                        newcomer = newcomer?.let { idea -> folders.firstOrNull { it.id == idea.folderId }?.let { idea.app to it.name } },
+                        onFileNewcomer = {
+                            newcomer?.let { idea -> scope.launch { app.prefs.fileApps(mapOf(idea.app.key to idea.folderId.orEmpty())) } }
+                        },
+                        onOtherFolder = { newcomer?.let { folderPickerFrom = null; folderPickerFor = it.app } },
+                        onLeaveNewcomer = {
+                            newcomer?.let { idea ->
+                                scope.launch { app.prefs.updateLama { it.copy(tidyIgnored = withKey(it.tidyIgnored, idea.app.key, true)) } }
+                            }
+                        },
                     )
                     }
                 },
@@ -1354,6 +1383,10 @@ fun HomeRoute(
 
         sheet?.let { page ->
             LamaSheet(
+                tidyIdeas = tidyIdeas,
+                folders = folders,
+                onFile = { places -> scope.launch { app.prefs.fileApps(places) } },
+                onUnfile = { places -> scope.launch { app.prefs.unfileApps(places) } },
                 theme = LamaTheme.of("", lama, iconLook.shape, iconLook.themed, textFont),
                 onApplyTheme = { theme ->
                     scope.launch {
