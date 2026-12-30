@@ -27,19 +27,29 @@ jobs:
           path: ~/.android/debug.keystore
           key: lama-signing-key-v1
 
-      - name: Create the signing key on the first run
+      # Named outright: left to itself, the Android plugin may look for its key in another folder,
+      # and quietly make a new one there at each build.
+      - name: Use the signing key
         run: |
-          mkdir -p ~/.android
-          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore \
-            -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
-            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep "SHA256:" | sed 's/^/EMPREINTE /'
+          [ -f ~/.android/debug.keystore ] || { echo "La clé de signature n'est plus dans le cache."; exit 1; }
+          printf 'storeFile=%s\nstorePassword=android\nkeyAlias=androiddebugkey\nkeyPassword=android\n' \
+            "$HOME/.android/debug.keystore" > keystore.properties
 
       - name: Unit tests
         run: for n in 1 2 3; do ./gradlew testLegerDebugUnitTest && exit 0; sleep 30; done; exit 1
 
       - name: Build both APKs
         run: for n in 1 2 3; do ./gradlew assembleRelease && exit 0; sleep 30; done; exit 1
+
+      # The files themselves, not the key they were meant to be signed with.
+      - name: Check who signed the APKs
+        run: |
+          S=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
+          for f in app/build/outputs/apk/*/release/*.apk; do
+            c=$($S verify --print-certs "$f" | grep -i "certificate SHA-256" | sed 's/.*: //' | head -1)
+            echo "SIGNATURE $f $c"
+            [ "$c" = "119a1d03c91834fdc0916b7b7015d633d6b02d8e2fdd0556d18b60f60e969d6e" ] || exit 1
+          done
 
       - name: Check what the light APK declares
         run: |
