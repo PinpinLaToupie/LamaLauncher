@@ -54,8 +54,8 @@ go "Dernières applis"; shot 13b-recentes 1; adb shell input keyevent KEYCODE_BA
 go "Mises à jour"; go "Vérifier maintenant"; shot 14-mises-a-jour 3
 adb shell input keyevent KEYCODE_BACK; sleep 1; for k in 1 2 3 4; do swipe 500 1900 500 700 200; sleep 1; done; go Sauvegarde; shot 15-sauvegarde 1
 adb shell input keyevent KEYCODE_HOME; shot 16-accueil 2
-adb shell input motionevent DOWN $X $T; sleep .3; adb shell input motionevent MOVE $X $((T + 6)); sleep .3; adb shell input motionevent UP $X $((T + 6)); sleep 2; shot 16a-liste 1
-swipe 400 1900 400 900 400; sleep 2; shot 16b-telechargees 1
+swipe 980 1040 980 1026 700; sleep 2; shot 16a-liste 1
+for k in 1 2 3; do set -- $(Y "Dernières téléchargées"); [ -n "$4" ] && [ "$2" -lt 700 ] && break; swipe 400 1700 400 1000 500; sleep 2; done; shot 16b-telechargees 1
 set -- $(Y Agenda); [ -n "$4" ] && lp $((($1 + $3) / 2)) $((($2 + $4) / 2 - 90)); shot 16c-menu 1; go "Modifier cette rangée"; shot 16d-reglages 1
 adb shell input keyevent KEYCODE_HOME; sleep 1; adb shell input keyevent KEYCODE_HOME; sleep 2
 set -- $(adb exec-out uiautomator dump /dev/tty < /dev/null | grep -o 'content-desc="Drive"[^>]*bounds="[^"]*"' | head -1 | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]"/\1 \2 \3 \4/')

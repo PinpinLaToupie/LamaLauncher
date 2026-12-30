@@ -1139,6 +1139,8 @@ fun HomeRoute(
                         usualActions = usualActions,
                         myWidgets = myWidgets,
                         apps = appsByKey,
+                        stripStartDp = if (stripAlwaysVisible && settings.edgeSide == EdgeSide.LEFT) 26 else 0,
+                        stripEndDp = if (stripAlwaysVisible && settings.edgeSide != EdgeSide.LEFT) 26 else 0,
                         onEditWidget = { widgetToEdit = it; sheet = SheetPage.MY_WIDGET },
                     )
                     }

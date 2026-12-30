@@ -54,6 +54,9 @@ fun HomeExtras(
     myWidgets: List<MyWidget>,
     apps: Map<String, AppInfo>,
     onEditWidget: (String) -> Unit,
+    /** Room the letters take on each side, where a card would otherwise run under them. */
+    stripStartDp: Int,
+    stripEndDp: Int,
 ) {
     val context = LocalContext.current
     val now = rememberNow()
@@ -113,8 +116,10 @@ fun HomeExtras(
                 }
             }
         }
-        myWidgets.forEach { widget ->
-            MyWidgetCard(widget, apps, contentColor, iconSizeDp, onLaunch) { onEditWidget(widget.id) }
+        Column(Modifier.padding(start = stripStartDp.dp, end = stripEndDp.dp)) {
+            myWidgets.forEach { widget ->
+                MyWidgetCard(widget, apps, contentColor, iconSizeDp, onLaunch) { onEditWidget(widget.id) }
+            }
         }
     }
 }
