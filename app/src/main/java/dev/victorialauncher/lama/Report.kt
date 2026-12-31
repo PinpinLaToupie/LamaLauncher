@@ -109,7 +109,7 @@ internal fun ReportPage() = Page {
     )
     Text(
         (if (crash == null) "Aucun plantage enregistré. " else "") +
-            "Le rapport contient la version, le modèle du téléphone et l'erreur. Ni tes applis, ni tes contacts, ni tes messages.",
+            "Le rapport contient la version, le modèle du téléphone et l'erreur, qui peut citer une appli dont le widget est en cause. Jamais tes contacts ni tes messages.",
         color = quietColor(), fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 8.dp),
     )
     SectionTitle("Ce qui sera envoyé")
