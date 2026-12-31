@@ -359,7 +359,7 @@ fun LamaSheet(
                     SheetPage.COLORS -> Page {
                         Group({
                             SwitchRow(
-                                Icons.Filled.Wallpaper, "Suivre le fond d'écran", "Horloge, textes et réglages, toujours lisibles",
+                                Icons.Filled.Wallpaper, "Suivre le fond d'écran", "Horloge, textes et réglages s'y accordent",
                                 prefs.wallpaperColors,
                             ) { set(prefs.copy(wallpaperColors = it)) }
                         })

@@ -129,7 +129,7 @@ fun HomeExtras(
                 ) { Icon(Icons.Filled.BugReport, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
             } else if (newcomer != null) {
                 HomeNotice(
-                    text = "Ranger ${displayName(newcomer.first)} dans « ${newcomer.second} » ?",
+                    text = "Ranger ${displayName(newcomer.first)} dans «\u00A0${newcomer.second}\u00A0»\u00A0?",
                     action = "Ranger",
                     onAction = onFileNewcomer,
                     onDismiss = onLeaveNewcomer,

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.victorialauncher.ui.home
 
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Brush
 import dev.victorialauncher.lama.withWidget
 import dev.victorialauncher.lama.NEW_APP_MS
 import dev.victorialauncher.lama.rememberTidyIdeas
@@ -837,6 +839,16 @@ fun HomeRoute(
             },
             label = "wallpaperDim",
         )
+        // Android tells which colors a wallpaper has but not where, so one that is both light and
+        // dark gets a veil under the clock, which is where nothing else sits behind the text.
+        tint?.takeIf { it.mixed }?.let {
+            val veil = if (Color(it.text).luminance() > 0.5f) Color.Black else Color.White
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(0f to veil.copy(alpha = 0.55f), 0.18f to veil.copy(alpha = 0.42f), 0.5f to Color.Transparent),
+                ),
+            )
+        }
         if (wallpaperDim > 0f) {
             Box(
                 modifier = Modifier

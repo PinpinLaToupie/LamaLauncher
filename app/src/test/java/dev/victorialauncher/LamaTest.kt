@@ -135,6 +135,8 @@ class LamaTest {
             assertTrue("texte sur ${Integer.toHexString(ground)}", contrast(tint.text, ground) >= 3.0)
             assertTrue("accent sur ${Integer.toHexString(ground)}", contrast(tint.second, ground) >= 3.0)
         }
+        assertTrue(tintFrom(listOf(0xFF10101A.toInt(), 0xFFE8E8F4.toInt()))!!.mixed)
+        assertTrue(!tintFrom(listOf(0xFF10101A.toInt(), 0xFF1B5C93.toInt()))!!.mixed)
         assertEquals(21.0, contrast(0xFFFFFFFF.toInt(), 0xFF000000.toInt()), 0.01)
     }
 

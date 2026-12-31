@@ -16,7 +16,13 @@ import kotlin.math.abs
 import kotlin.math.pow
 
 /** Colors drawn from the wallpaper: the text, its second color, and the one the settings use. */
-data class WallpaperTint(val text: Int, val second: Int, val app: Int)
+data class WallpaperTint(
+    val text: Int,
+    val second: Int,
+    val app: Int,
+    /** Some of the wallpaper is too close to the text to read it there. */
+    val mixed: Boolean = false,
+)
 
 private class Hsl(val hue: Float, val saturation: Float, val lightness: Float)
 
@@ -80,7 +86,10 @@ fun tintFrom(colors: List<Int>): WallpaperTint? {
         l += step
         second = colorOf(from.hue, strength, l)
     }
-    return WallpaperTint(text, second, colorOf(from.hue, maxOf(from.saturation, 0.35f) * wash, 0.45f))
+    return WallpaperTint(
+        text, second, colorOf(from.hue, maxOf(from.saturation, 0.35f) * wash, 0.45f),
+        mixed = colors.any { contrast(text, it) < 2.2 },
+    )
 }
 
 /** Follows the wallpaper as it changes; null when [on] is false or Android will not say. */

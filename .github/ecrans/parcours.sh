@@ -74,9 +74,11 @@ $S/aapt2 link -I $J --manifest /tmp/AndroidManifest.xml -o /tmp/essai.apk
 $S/zipalign -f 4 /tmp/essai.apk /tmp/essai2.apk; $S/apksigner sign --ks /tmp/k.jks --ks-pass pass:android /tmp/essai2.apk; adb install -r /tmp/essai2.apk
 restart() { adb shell am force-stop $P; adb push /tmp/prefs.pb /data/local/tmp/prefs.pb; adb shell "cp /data/local/tmp/prefs.pb $D/files/datastore/victoria_prefs.preferences_pb && chown -R $U:$U $D/files && restorecon -R $D/files"; adb shell input keyevent KEYCODE_HOME; sleep 10; }
 SUITE=1 python3 .github/ecrans/reglages.py /tmp/prefs.pb; restart; shot 18a-nouvelle-appli 1
-go Pain; lp 850 2100; swipe 500 1900 500 700 250; sleep 2; go Couleurs; shot 18b-couleurs 1
-adb shell input keyevent KEYCODE_BACK; sleep 1; for k in 1 2; do swipe 500 1900 500 900 300; sleep 1; done; go "Ranger mes applis"; shot 18c-ranger 1; go "Tout ranger"; shot 18d-range 1
-adb shell input keyevent KEYCODE_HOME; sleep 1; adb shell input keyevent KEYCODE_HOME; shot 18e-accueil 2
+go Pain; lp 850 2100; find() { for k in 1 2 3 4 5 6 7; do [ -n "$(Y "$1")" ] && break; swipe 500 1800 500 900 350; sleep 1; done; go "$1"; }
+find Couleurs; shot 18b-couleurs 1
+adb shell input keyevent KEYCODE_BACK; sleep 1; find "Ranger mes applis"; shot 18c-ranger 1; go "Tout ranger"; shot 18d-range 1
+adb shell input keyevent KEYCODE_BACK; sleep 1; find "Signaler un problème"; shot 18e-rapport 1
+adb shell input keyevent KEYCODE_HOME; sleep 1
 adb shell "printf 'LamaLauncher essai\nthread: main\n\njava.lang.IllegalStateException: essai\n' > $D/files/last_crash.txt; chown $U:$U $D/files/last_crash.txt"
 restart; shot 18f-plantage 1; go "Envoyer le rapport"; shot 18g-envoi 3
 adb shell input keyevent KEYCODE_HOME; sleep 1
